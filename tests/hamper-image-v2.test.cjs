@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const ts = require("/opt/nvm/versions/node/v22.16.0/lib/node_modules/typescript");
+const ts = require("typescript");
 
 const base = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(base, file), "utf8");
@@ -14,9 +14,12 @@ const output = ts.transpileModule(helperSource, {
         target: ts.ScriptTarget.ES2020,
     },
 }).outputText;
+const imageOutput = ts.transpileModule(read("src/lib/publicImageUrl.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 function resolve(image, env = {}) {
+    const imageExports = {};
+    vm.runInNewContext(imageOutput, { exports: imageExports, URL, process: { env } });
     const exports = {};
-    vm.runInNewContext(output, { exports, URL, process: { env } });
+    vm.runInNewContext(output, { exports, URL, process: { env }, require: name => { assert.equal(name,"./publicImageUrl"); return imageExports; } });
     return exports.resolveHamperImageUrl(image);
 }
 test("matches customer API payload: localhost:3000 hamper photo", () => {
@@ -99,12 +102,12 @@ test("Next image optimization is enabled for hamper and included-product photos"
 });
 test("Next config permits localhost API photo paths and configured API host", () => {
     const config = read("next.config.ts");
-    assert.match(config, /hostname:\s*'localhost',\s*port:\s*'3000'/);
+    assert.match(config, /hostname:\s*['"]localhost['"],\s*port:\s*['"]3000['"]/);
     assert.match(config, /NEXT_PUBLIC_API_BASE/);
-    assert.match(config, /pathname:\s*'\/uploads\/\*\*'/);
+    assert.match(config, /pathname:\s*['"]\/uploads\/\*\*['"]/);
     assert.match(
         config,
-        /dangerouslyAllowLocalIP:\s*process\.env\.NODE_ENV\s*!==\s*'production'/,
+        /dangerouslyAllowLocalIP:\s*process\.env\.NODE_ENV\s*!==\s*['"]production['"]/,
     );
 });
 test("all revised sources parse as TS/TSX", () => {

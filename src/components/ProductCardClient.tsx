@@ -11,7 +11,9 @@ import { ShoppingCart, Check, Heart } from "lucide-react";
 import { addToCart, isInCart } from "../lib/cart";
 import { hasValidSellPrice } from "@/lib/productPricing";
 import favouritesClient from "../lib/favouritesClient";
-import ConfirmModal from "@/components/ui/ConfirmModal";
+import dynamic from "next/dynamic";
+
+const ConfirmModal = dynamic(() => import("@/components/ui/ConfirmModal"));
 
 type Product = ProdType;
 type Props = { product: Product; initialAdded?: boolean };
@@ -104,9 +106,13 @@ export default function ProductCardClient({
 
         // Sync when cart changes anywhere (home / shop / cart page)
         window.addEventListener("cartChanged", syncFromCart);
+        window.addEventListener("cartHydrated", syncFromCart);
+        window.addEventListener("authChanged", syncFromCart);
 
         return () => {
             window.removeEventListener("cartChanged", syncFromCart);
+            window.removeEventListener("cartHydrated", syncFromCart);
+            window.removeEventListener("authChanged", syncFromCart);
         };
     }, [product._id]);
 
@@ -211,7 +217,7 @@ export default function ProductCardClient({
                     {/* IMAGE */}
                     <div className="boutique-product-image relative aspect-square w-full overflow-hidden">
                         <Link
-                            href={productUrl}
+                            href={productUrl} prefetch={false}
                             className="absolute inset-0"
                             aria-label={`View ${product.productName}`}
                         >
@@ -219,7 +225,7 @@ export default function ProductCardClient({
                                 src={imageUrl}
                                 alt={product.imageAlt?.trim() || product.productName || "Product"}
                                 fill
-                                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1536px) 25vw, 20vw"
+                                sizes="(max-width: 640px) 48vw, (max-width: 1024px) 33vw, (max-width: 1480px) 25vw, 360px"
                                 className="wcm-card-photo object-contain p-2 transition-transform duration-500 ease-out group-hover:scale-[1.055] motion-reduce:transform-none"
                                 onError={() => setImgError(true)}
                             />
@@ -268,7 +274,7 @@ export default function ProductCardClient({
                             title={product.productName}
                         >
                             <Link
-                                href={productUrl}
+                                href={productUrl} prefetch={false}
                                 className="transition-colors hover:text-[#ce3b49]"
                             >
                                 {product.productName}
@@ -447,7 +453,7 @@ export default function ProductCardClient({
                 </article>
             </div>
 
-            <ConfirmModal
+            {showLoginModal && <ConfirmModal
                 open={showLoginModal}
                 title="Login required"
                 description="Please log in to manage your favourites."
@@ -458,9 +464,9 @@ export default function ProductCardClient({
                     window.location.href = "/login";
                 }}
                 onCancel={() => setShowLoginModal(false)}
-            />
+            />}
 
-            <ConfirmModal
+            {showRemoveFavModal && <ConfirmModal
                 open={showRemoveFavModal}
                 title="Remove from favourites?"
                 description="This product will be removed from your favourites."
@@ -478,9 +484,9 @@ export default function ProductCardClient({
                         setShowRemoveFavModal(false);
                     }
                 }}
-            />
+            />}
 
-            <ConfirmModal
+            {errorModal.open && <ConfirmModal
                 open={errorModal.open}
                 title="Unable to complete the request"
                 description={errorModal.message || "Please try again."}
@@ -490,7 +496,7 @@ export default function ProductCardClient({
                 onCancel={() => {
                     setErrorModal({ open: false, message: "" });
                 }}
-            />
+            />}
         </>
     );
 }

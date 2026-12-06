@@ -11,6 +11,7 @@ type Props = {
     sizes: string;
     className?: string;
     iconSize?: number;
+    priority?: boolean;
 };
 
 /**
@@ -28,6 +29,7 @@ export default function HamperMediaImage({
     sizes,
     className = "object-cover",
     iconSize = 40,
+    priority = false,
 }: Props) {
     const imageUrl = resolveHamperImageUrl(src);
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export default function HamperMediaImage({
             alt={alt}
             fill
             sizes={sizes}
+            priority={priority}
             className={className}
             onError={() => setFailedUrl(imageUrl)}
         />

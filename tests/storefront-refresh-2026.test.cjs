@@ -60,7 +60,7 @@ test("legal copy, footer and optional analytics are connected", () => {
         /CookieSettingsButton/,
     );
     const consent = read("src/components/AnalyticsConsent.tsx");
-    assert.match(consent, /choice === "yes" && <GoogleAnalytics/);
+    assert.match(consent, /ready && choice === "yes" && gaId && <GoogleAnalytics/);
     assert.match(consent, /Allow analytics/);
     assert.match(consent, /Essential only/);
 });

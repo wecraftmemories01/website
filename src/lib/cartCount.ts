@@ -2,19 +2,8 @@ import api from "@/services/api";
 import { getStoredAccessToken } from "@/lib/auth";
 import { hasValidSellPrice } from "@/lib/productPricing";
 
-/* ---------------- Helpers ---------------- */
-
-function getStoredCustomerId(): string | null {
-    try {
-        if (typeof window === "undefined") return null;
-        const raw = localStorage.getItem("auth");
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return parsed?.customerId ?? null;
-    } catch {
-        return null;
-    }
-}
+// A later refresh or auth change must not let an older response overwrite local state.
+let latestRequest = 0;
 
 /* ---------------- Main Logic ---------------- */
 
@@ -23,6 +12,7 @@ export async function fetchCartCountUtil(): Promise<number> {
         if (typeof window === "undefined") return 0;
 
         const token = getStoredAccessToken();
+        const request = ++latestRequest;
 
         /* ================= GUEST CART ================= */
         if (!token) {
@@ -58,13 +48,18 @@ export async function fetchCartCountUtil(): Promise<number> {
 
         const res = await api.get("/cart");
 
+        if (request !== latestRequest || getStoredAccessToken() !== token) {
+            return Number(localStorage.getItem("cartCount") || 0);
+        }
         const body = res.data;
+        if (body?.ack === "failure") throw Error("Cart request was rejected");
 
         const raw = Array.isArray(body?.cartData)
             ? body.cartData[0]
             : body.cartData;
 
         if (!raw) {
+            localStorage.setItem("cartProductIds", "[]");
             localStorage.setItem("cartCount", "0");
             return 0;
         }
@@ -87,6 +82,10 @@ export async function fetchCartCountUtil(): Promise<number> {
         );
         const count = sellCount + hamperCount + rentCount;
 
+        const productIds: string[] = (raw.sellItems || []).filter(
+            (item: {inUse?:boolean;productId?:unknown;product?:{price?:Parameters<typeof hasValidSellPrice>[0]}}) => item.inUse !== false && item.productId && hasValidSellPrice(item.product?.price),
+        ).map((item: {productId:unknown}) => String(item.productId));
+        localStorage.setItem("cartProductIds", JSON.stringify([...new Set(productIds)]));
         localStorage.setItem("cartCount", String(count));
 
         return count;

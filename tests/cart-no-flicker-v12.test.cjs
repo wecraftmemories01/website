@@ -76,9 +76,9 @@ test('cart page shows the full skeleton only on first load and never refetches i
     assert.match(source, /const initialLoad = !cartLoadedRef\.current/);
     assert.match(source, /if \(initialLoad\) setLoading\(true\)/);
     assert.match(source, /if \(initialLoad\) setLoading\(false\)/);
-    assert.match(source, /detail\?\.source === "ClientCart"\) return/);
-    assert.match(source, /const qtyTimeoutsRef = React\.useRef\(new Map/);
-    assert.match(source, /savingQuantityIds\.includes\(String\(item\._id\)\)/);
+    assert.match(source, /detail\?\.source\s*===\s*"ClientCart"\s*\)\s*return/);
+    assert.match(source, /const qtyTimeoutsRef = React\.useRef\(\s*new Map/);
+    assert.match(source, /savingQuantityIds\.includes\(\s*String\(item\._id\)\s*,?\s*\)/);
     assert.match(source, /"SELL",\s*"ClientCart"/);
     assert.match(source, /writeGuestCart\(guestLines, "ClientCart"\)/);
     const parsed = ts.createSourceFile('ClientCart.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

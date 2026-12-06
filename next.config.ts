@@ -72,6 +72,10 @@ const nextConfig: NextConfig = {
     },
     images: {
         remotePatterns,
+        formats: ["image/webp"],
+        // Match the existing thumbnail, card and gallery widths; no original files are modified.
+        imageSizes: [32, 48, 64, 88, 96, 112, 128, 160, 192, 256, 320],
+        deviceSizes: [360, 480, 640, 750, 828, 1080, 1200, 1440, 1920, 2048, 3840],
         // Needed for the Next image optimizer to fetch localhost API images in dev.
         // Keep local-IP access disabled in production.
         dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",

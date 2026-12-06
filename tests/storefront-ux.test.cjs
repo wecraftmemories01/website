@@ -28,7 +28,8 @@ test('navigation has mobile drawer, shopping bag, search and sign in', () => {
 test('hamper detail retains server backed cart, availability, gift notes, and included products', () => {
   const detail=read('src/components/HamperDetailClient.tsx');
   assert.match(read('src/app/hampers/[slug]/page.tsx'), /publicJson.*hamper\/sell/);
-  for(const text of ['addHamperToCart(','maxOrderQuantity','isAvailableForSale','hamper.products.map','hamper-note','HamperMediaImage','HamperRichDescription'])assert.ok(detail.includes(text),text);
+  for(const text of ['addHamperToCart(','maxOrderQuantity','isAvailableForSale','hamper.products.map','value={notes[i] || ""}','HamperMediaImage','HamperRichDescription'])assert.ok(detail.includes(text),text);
+  assert.match(detail,/Array\.from\(\{ length: quantity \}, \(_, i\) => notes\[i\] \|\| ""\)/);
 });
 test('cart and checkout still support regular and hamper items', () => {
   const cart=read('src/components/ClientCart.tsx');

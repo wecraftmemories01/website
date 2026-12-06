@@ -28,14 +28,14 @@ export function publicImageUrl(value?: string | null): string | null {
     if (/^https?:\/\//i.test(raw)) {
         try {
             const parsed = new URL(raw);
+            if (overrideOrigin && parsed.pathname.startsWith('/uploads/')) {
+                return normalize(new URL(parsed.pathname + parsed.search, overrideOrigin.origin));
+            }
             // An internal upstream hostname in an upload URL is not a usable browser hostname.
             if (/^\/uploads\//.test(parsed.pathname) && apiOrigin &&
                 ['localhost', '127.0.0.1'].includes(parsed.hostname) &&
                 !['localhost', '127.0.0.1'].includes(apiOrigin.hostname)) {
                 return normalize(new URL(parsed.pathname + parsed.search, apiOrigin.origin));
-            }
-            if (overrideOrigin && parsed.pathname.startsWith('/uploads/')) {
-                return normalize(new URL(parsed.pathname + parsed.search, overrideOrigin.origin));
             }
             return normalize(parsed);
         } catch { return null; }

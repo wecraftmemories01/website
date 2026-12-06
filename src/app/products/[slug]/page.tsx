@@ -45,7 +45,7 @@ export default async function Page({
 }) {
     const { slug } = await params;
 
-    const productData = await fetchProduct(slug);
+    const [productData, settings] = await Promise.all([fetchProduct(slug), getWebsiteSeo()]);
 
     if (!productData) notFound();
     if (productData.seoSlug && productData.seoSlug !== slug) {
@@ -54,14 +54,15 @@ export default async function Page({
     }
 
     const path = detailPath("products", productData.seoSlug || productData._id || slug);
-    const settings=await getWebsiteSeo();
     const schema = productSchema({brand:settings.brandName,name:productData.productName,description:seoDescription(productData.shortDescription,productData.longDescription,productData.seoMetaDescription),path,
         images:[productData.productImage,...(productData.productImages||[]).map((img:{imagePath?:string})=>img.imagePath)],sku:productData.productNumber,
         category:productData.categoryPublicName || productData.categoryName,color:productData.colors,
         price:hasValidSellPrice(productData.salePrice)?Number(productData.salePrice.discountedPrice):undefined,
         available:productData.isAvailableForSale===true && Number(productData.sellStockQuantity)>0});
     const crumbs=[{name:"Home",path:"/"},{name:"Shop",path:"/products"},{name:productData.productName,path}];
-    const recommendations = await publicJson<{recommendations:Product[]}>(`/product/sell/${encodeURIComponent(productData._id)}/recommendations`).then(r=>r.recommendations).catch(()=>undefined);
-    const collections=await relatedCollections("product",String(productData._id)).catch(()=>[]);
+    const [recommendations, collections] = await Promise.all([
+        publicJson<{recommendations:Product[]}>(`/product/sell/${encodeURIComponent(productData._id)}/recommendations`).then(r=>r.recommendations).catch(()=>undefined),
+        relatedCollections("product",String(productData._id)).catch(()=>[]),
+    ]);
     return <><JsonLd value={schema}/><JsonLd value={breadcrumbSchema(crumbs)}/><ProductClient key={productData._id} product={productData} initialRecommendations={recommendations}/><RelatedCollectionLinks items={collections}/></>;
 }

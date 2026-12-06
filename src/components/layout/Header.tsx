@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -45,7 +45,25 @@ export default function Header({
     const menuButtonRef = useRef<HTMLButtonElement>(null);
     const cartCountRequestRef = useRef(0);
     const [collectionLinks,setCollectionLinks]=useState<{name:string;slug:string}[]>([]);
-    useEffect(()=>{const controller=new AbortController();const base=(process.env.NEXT_PUBLIC_API_BASE||"").replace(/\/+$/,"");if(base)fetch(`${base}/collections`,{signal:controller.signal}).then(r=>r.ok?r.json():null).then(r=>{if(Array.isArray(r?.data))setCollectionLinks(r.data.filter((c:{navigation:boolean})=>c.navigation).slice(0,12));}).catch(()=>{});return ()=>controller.abort();},[]);
+    const navigationRequest = useRef<AbortController | null>(null);
+    const navigationLoadedAt = useRef(0);
+    const loadCollectionNavigation = useCallback(() => {
+        // Only navigation metadata is retained briefly in this mounted header, never prices or stock.
+        if (navigationRequest.current || Date.now() - navigationLoadedAt.current < 30_000) return;
+        const base = (process.env.NEXT_PUBLIC_API_BASE || "").replace(/\/+$/, "");
+        if (!base) return;
+        const controller = new AbortController();
+        navigationRequest.current = controller;
+        fetch(`${base}/collections?navigation=1`, {signal:controller.signal,cache:"no-store"})
+            .then(r => r.ok ? r.json() : null)
+            .then(r => { if (!controller.signal.aborted && Array.isArray(r?.data)) {
+                setCollectionLinks(r.data.filter((c:{navigation:boolean}) => c.navigation).slice(0,12));
+                navigationLoadedAt.current = Date.now();
+            }})
+            .catch(() => {})
+            .finally(() => { if (navigationRequest.current === controller) navigationRequest.current = null; });
+    }, []);
+    useEffect(() => () => { navigationRequest.current?.abort(); navigationRequest.current = null; }, []);
     const [menuOpen, setMenuOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [cartCount, setCartCount] = useState(0);
@@ -63,6 +81,8 @@ export default function Header({
                 // Older requests must not restore a stale badge after the cart changes.
                 if (active && requestId === cartCountRequestRef.current) {
                     setCartCount(count);
+                    // Product cards can update without another cartChanged-triggered GET.
+                    window.dispatchEvent(new Event("cartHydrated"));
                 }
             });
         };
@@ -147,7 +167,7 @@ export default function Header({
             <header className="wcm-header boutique-header sticky top-0 z-50 bg-white">
                 <div className={`${containerClass} boutique-header-inner`}>
                     <div className="boutique-header-row">
-                        <div className="boutique-menu-toggle min-[1100px]:hidden"><button ref={menuButtonRef} type="button" className="site-icon-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobile-store-menu" onClick={()=>setMenuOpen(true)}><Menu size={24}/></button></div>
+                        <div className="boutique-menu-toggle min-[1100px]:hidden"><button ref={menuButtonRef} type="button" className="site-icon-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobile-store-menu" onClick={()=>{loadCollectionNavigation();setMenuOpen(true);}}><Menu size={24}/></button></div>
                         <Link href="/" className="boutique-logo" aria-label="We Craft Memories, home"><Image src="/logo.png" alt="We Craft Memories" width={170} height={87} priority className="h-auto w-full object-contain"/></Link>
                         <form className="boutique-search" onSubmit={doSearch} role="search">
                             <label htmlFor={searchId} className="sr-only">Search handmade gifts</label>
@@ -162,7 +182,7 @@ export default function Header({
                         </div>
                     </div>
                     <div className="boutique-nav-row">
-                        <nav className="boutique-nav" aria-label="Main navigation">{links.map(link=>link.href==="/collections"&&collectionLinks.length?<div key={link.href} className="group relative flex items-center">{navLink(link.label,link.href)}<div className="invisible absolute left-0 top-full z-50 min-w-[250px] rounded-xl border bg-white p-2 opacity-0 shadow-lg group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">{collectionLinks.map(c=><Link key={c.slug} className="block rounded-lg px-3 py-2 text-sm hover:bg-[#eef9fa]" href={`/collections/${encodeURIComponent(c.slug)}`}>{c.name}</Link>)}</div></div>:navLink(link.label,link.href))}</nav>
+                        <nav className="boutique-nav" aria-label="Main navigation">{links.map(link=>link.href==="/collections"?<div key={link.href} onMouseEnter={loadCollectionNavigation} onFocus={loadCollectionNavigation} className="group relative flex items-center">{navLink(link.label,link.href)}{collectionLinks.length>0&&<div className="invisible absolute left-0 top-full z-50 min-w-[250px] rounded-xl border bg-white p-2 opacity-0 shadow-lg group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">{collectionLinks.map(c=><Link key={c.slug} className="block rounded-lg px-3 py-2 text-sm hover:bg-[#eef9fa]" href={`/collections/${encodeURIComponent(c.slug)}`}>{c.name}</Link>)}</div>}</div>:navLink(link.label,link.href))}</nav>
                         <div className="boutique-delivery"><MapPin size={17}/><span>Deliver to</span><DeliveryPincodeInput/></div>
                     </div>
                 </div>

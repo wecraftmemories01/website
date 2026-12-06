@@ -81,6 +81,7 @@ export default function HamperDetailPage({initial, related=[]}: {initial: Hamper
                                 src={hamper.hamperImage}
                                 alt={hamper.seo?.imageAlt?.trim() || hamper.hamperName}
                                 sizes="(max-width: 640px) 95vw, (max-width: 1024px) 640px, 43vw"
+                                priority
                                 iconSize={75}
                                 className="object-contain p-3 sm:p-5 transition-transform duration-500 hover:scale-[1.035]"
                             />

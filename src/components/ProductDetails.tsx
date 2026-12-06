@@ -302,9 +302,13 @@ export default function ProductClient({ product, initialRecommendations }: { pro
 
         // listen for global updates
         window.addEventListener("cartChanged", syncFromCart);
+        window.addEventListener("cartHydrated", syncFromCart);
+        window.addEventListener("authChanged", syncFromCart);
 
         return () => {
             window.removeEventListener("cartChanged", syncFromCart);
+            window.removeEventListener("cartHydrated", syncFromCart);
+            window.removeEventListener("authChanged", syncFromCart);
         };
     }, [_id]);
 
