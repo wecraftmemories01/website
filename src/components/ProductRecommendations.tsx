@@ -13,16 +13,18 @@ type Props = {
     productId?: string;
     productIds?: string[];
     showPopularWhenEmpty?: boolean;
+    initial?: Product[];
 };
 
 /** Shared section for product details and checkout cart; no separate cart flow. */
-export default function ProductRecommendations({ context, productId, productIds = [], showPopularWhenEmpty = false }: Props) {
-    const [products, setProducts] = useState<Recommendation[]>([]);
+export default function ProductRecommendations({ context, productId, productIds = [], showPopularWhenEmpty = false, initial }: Props) {
+    const [products, setProducts] = useState<Recommendation[]>(() => (initial||[]).filter((p):p is Recommendation=>!!p._id && p._id!==productId));
     const [loading, setLoading] = useState(false);
     const rowRef = useRef<HTMLDivElement>(null);
     const idsKey = productIds.join(",");
 
     useEffect(() => {
+        if (context === "product" && initial !== undefined) return;
         const ids = idsKey.split(",").filter(Boolean);
         if ((context === "product" && !productId) || (context === "cart" && !ids.length && !showPopularWhenEmpty)) {
             setProducts([]);
@@ -47,7 +49,7 @@ export default function ProductRecommendations({ context, productId, productIds 
             if (!controller.signal.aborted) setLoading(false);
         });
         return () => controller.abort();
-    }, [context, productId, idsKey, showPopularWhenEmpty]);
+    }, [context, productId, idsKey, showPopularWhenEmpty, initial]);
 
     // An API problem should never block buying or clutter an empty cart.
     if (!loading && products.length === 0) return null;

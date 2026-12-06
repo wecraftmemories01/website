@@ -1,17 +1,15 @@
 import "./product-details.css";
-import React from "react";
+import { pageMetadata, seoDescription, productSchema, breadcrumbSchema } from "@/lib/detailSeo";
+import { JsonLd } from "@/components/SeoMarkup";
+import type { Product } from "@/types/product";
 import { cache } from "react";
-import { publicJson, PublicApiError, cleanDescription, detailPath } from "@/lib/seo";
+import { publicJson, PublicApiError, detailPath } from "@/lib/seo";
 import { hasValidSellPrice } from "@/lib/productPricing";
 import { notFound, permanentRedirect } from "next/navigation";
 import ProductClient from "../../../components/ProductDetails";
-import { publicImageUrl } from "@/lib/publicImageUrl";
+
 
 export const dynamic = "force-dynamic";
-
-const SITE_ORIGIN = (
-    process.env.NEXT_PUBLIC_SITE_URL || "https://wecraftmemories.com"
-).replace(/\/+$/, "");
 
 const fetchProduct = cache(async (value: string) => {
     try {
@@ -31,45 +29,9 @@ export async function generateMetadata({
 
     const product = await fetchProduct(slug);
 
-    if (!product) {
-        return {
-            title: "Product | WeCraftMemories",
-            description: "Handmade crochet products by WeCraftMemories",
-        };
-    }
-
-    const canonicalUrl =
-        `${SITE_ORIGIN}/products/${encodeURIComponent(product.seoSlug || product._id || slug)}`;
-    const image = publicImageUrl(product.productImage);
-
-    return {
-        title: product.seoMetaTitle?.trim() || `${product.productName} | We Craft Memories`,
-
-        description: cleanDescription(product.seoMetaDescription) || cleanDescription(product.shortDescription) || `Shop ${product.productName} at We Craft Memories.`,
-
-        alternates: { canonical: canonicalUrl },
-
-        openGraph: {
-            url: canonicalUrl,
-            siteName: "We Craft Memories",
-            title: product.seoMetaTitle?.trim() || `${product.productName} | We Craft Memories`,
-
-            description: cleanDescription(product.seoMetaDescription) || cleanDescription(product.shortDescription) || `Shop ${product.productName} at We Craft Memories.`,
-
-            images: image ? [{ url: image }] : [],
-
-            type: "website",
-        },
-
-        twitter: {
-            card: "summary_large_image",
-            title: product.seoMetaTitle?.trim() || `${product.productName} | We Craft Memories`,
-
-            description: cleanDescription(product.seoMetaDescription) || cleanDescription(product.shortDescription) || `Shop ${product.productName} at We Craft Memories.`,
-
-            images: image ? [{ url: image }] : [],
-        },
-    };
+    return pageMetadata({title: product.seoMetaTitle?.trim() || `${product.productName} | We Craft Memories`,
+        description:seoDescription(product.seoMetaDescription,product.shortDescription,product.longDescription,`Shop ${product.productName} at We Craft Memories.`),
+        path:detailPath("products", product.seoSlug || product._id || slug),image:product.productImage,noindex:product.seoNoindex===true});
 }
 
 export default async function Page({
@@ -88,58 +50,13 @@ export default async function Page({
         permanentRedirect(detailPath("products",productData.seoSlug)+(q.size?`?${q}`:""));
     }
 
-    const canonicalUrl =
-        `${SITE_ORIGIN}/products/${encodeURIComponent(productData.seoSlug || productData._id || slug)}`;
-    const productImage = publicImageUrl(productData.productImage);
-
-    const productSchema = {
-        "@context": "https://schema.org",
-        "@type": "Product",
-
-        name: productData.productName,
-
-        image: productImage ? [productImage] : [],
-
-        description: cleanDescription(productData.shortDescription),
-
-        sku: String(productData.productNumber),
-
-        brand: {
-            "@type": "Brand",
-            name: "WeCraftMemories",
-        },
-
-        ...(hasValidSellPrice(productData.salePrice) ? { offers: {
-            "@type": "Offer",
-
-            price:
-                productData.salePrice?.discountedPrice ??
-                productData.salePrice?.actualPrice,
-
-            priceCurrency: "INR",
-
-            availability:
-                productData.isAvailableForSale === true && productData.sellStockQuantity > 0
-                    ? "https://schema.org/InStock"
-                    : "https://schema.org/OutOfStock",
-
-            url: canonicalUrl,
-        }} : {}),
-    };
-
-    return (
-        <>
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{
-                    __html: JSON.stringify(productSchema).replace(
-                        /</g,
-                        "\\u003c",
-                    ),
-                }}
-            />
-
-            <ProductClient key={productData._id} product={productData} />
-        </>
-    );
+    const path = detailPath("products", productData.seoSlug || productData._id || slug);
+    const schema = productSchema({name:productData.productName,description:seoDescription(productData.shortDescription,productData.longDescription,productData.seoMetaDescription),path,
+        images:[productData.productImage,...(productData.productImages||[]).map((img:{imagePath?:string})=>img.imagePath)],sku:productData.productNumber,
+        category:productData.categoryPublicName || productData.categoryName,color:productData.colors,
+        price:hasValidSellPrice(productData.salePrice)?Number(productData.salePrice.discountedPrice):undefined,
+        available:productData.isAvailableForSale===true && Number(productData.sellStockQuantity)>0});
+    const crumbs=[{name:"Home",path:"/"},{name:"Shop",path:"/products"},{name:productData.productName,path}];
+    const recommendations = await publicJson<{recommendations:Product[]}>(`/product/sell/${encodeURIComponent(productData._id)}/recommendations`).then(r=>r.recommendations).catch(()=>undefined);
+    return <><JsonLd value={schema}/><JsonLd value={breadcrumbSchema(crumbs)}/><ProductClient key={productData._id} product={productData} initialRecommendations={recommendations}/></>;
 }

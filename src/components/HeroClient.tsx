@@ -8,8 +8,9 @@ export default function HeroClient() {
         <section className="boutique-hero" aria-labelledby="boutique-hero-title">
             <div className="boutique-hero-copy">
                 <span className="boutique-kicker"><span aria-hidden="true">✳</span> THE JOY OF HANDMADE</span>
-                <h1 id="boutique-hero-title">Small wonders.<br/><em>Big smiles.</em></h1>
-                <p>Colourful crochet creations, thoughtful keepsakes and gifts that feel a little more personal.</p>
+                <div aria-hidden="true" className="boutique-kicker">Little gifts. Big feelings.</div>
+                <h1 id="boutique-hero-title">Handmade crochet<br/><em>gifts &amp; hampers.</em></h1>
+                <p>Discover handmade crochet flowers, keychains, gajras, hair accessories and thoughtful gifts for your special moments.</p>
                 <div className="boutique-hero-actions">
                     <Link href="/products" className="site-button-primary">Find your next favourite <ArrowRight size={19}/></Link>
                     <Link href="/hampers" className="boutique-inline-link">Explore gift hampers <ArrowUpRight size={17}/></Link>

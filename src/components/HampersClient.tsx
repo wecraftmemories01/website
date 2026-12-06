@@ -206,7 +206,7 @@ export default function HampersPage({initial, initialPage = 1}: {initial?: {data
                                     <div className="relative aspect-[4/4.4] sm:aspect-square overflow-hidden bg-[#e6f7f9]">
                                         <HamperMediaImage
                                             src={h.hamperImage}
-                                            alt={h.hamperName}
+                                            alt={h.seo?.imageAlt?.trim() || h.hamperName}
                                             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                                             iconSize={54}
                                             className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"

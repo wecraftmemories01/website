@@ -1,6 +1,7 @@
 export interface Product {
     _id?: string;
     seoSlug?: string;
+    imageAlt?: string;
     masterCategoryId: string;
     superCategoryId: string;
     categoryId: string;

@@ -15,10 +15,10 @@ import {
 import HamperMediaImage from "@/components/HamperMediaImage";
 import ShareMenu from "@/components/ui/ShareMenu";
 import HamperRichDescription from "@/components/HamperRichDescription";
-import { addHamperToCart, currencyINR, Hamper } from "@/lib/hampers";
+import { addHamperToCart, currencyINR, hamperPath, Hamper } from "@/lib/hampers";
 import { plainTextFromHtml } from "@/lib/hamperDisplay";
 
-export default function HamperDetailPage({initial}: {initial: Hamper}) {
+export default function HamperDetailPage({initial, related=[]}: {initial: Hamper; related?: Hamper[]}) {
     const hamper = initial;
     const [error, setError] = useState("");
     useEffect(()=>{if(hamper)trackStep("view_item",{currency:"INR",items:[{item_id:hamper.hamperId,item_name:hamper.hamperName,price:hamper.price}]});},[hamper]);
@@ -60,6 +60,7 @@ export default function HamperDetailPage({initial}: {initial: Hamper}) {
                 aria-label="Breadcrumb"
                 className="flex items-center gap-2 text-sm text-slate-500 pt-4 pb-4 sm:pb-6"
             >
+                <Link href="/" className="hover:text-[#065975]">Home</Link><span aria-hidden="true">/</span>
                 <Link
                     href="/hampers"
                     className="inline-flex gap-2 items-center font-semibold hover:text-[#065975]"
@@ -78,7 +79,7 @@ export default function HamperDetailPage({initial}: {initial: Hamper}) {
                         <div className="boutique-detail-photo relative mx-auto h-[clamp(245px,74vw,355px)] sm:h-[430px] lg:h-[min(40vw,510px)] w-full max-w-[650px] overflow-hidden rounded-[18px] sm:rounded-[24px] bg-[radial-gradient(circle_at_50%_35%,#fff_8%,#eaf3e8_100%)]">
                             <HamperMediaImage
                                 src={hamper.hamperImage}
-                                alt={hamper.hamperName}
+                                alt={hamper.seo?.imageAlt?.trim() || hamper.hamperName}
                                 sizes="(max-width: 640px) 95vw, (max-width: 1024px) 640px, 43vw"
                                 iconSize={75}
                                 className="object-contain p-3 sm:p-5 transition-transform duration-500 hover:scale-[1.035]"
@@ -341,8 +342,7 @@ export default function HamperDetailPage({initial}: {initial: Hamper}) {
                                             </div>
                                             <div className="min-w-0">
                                                 <p className="font-semibold text-sm text-slate-800 leading-snug">
-                                                    {p.productName ||
-                                                        "Handmade item"}
+                                                    {p.publicSlug ? <Link className="hover:underline text-[#065975]" href={`/products/${encodeURIComponent(p.publicSlug)}`}>{p.productName || "Handmade item"}</Link> : (p.productName || "Handmade item")}
                                                 </p>
                                                 <p className="mt-1 text-xs text-slate-500">
                                                     Quantity: {p.quantity}
@@ -368,6 +368,7 @@ export default function HamperDetailPage({initial}: {initial: Hamper}) {
                     <HamperRichDescription html={hamper.longDescription} />
                 </section>
             )}
+            {related.length>0&&<section className="mt-12" aria-label="Related gift hampers"><h2 className="site-section-title mb-4">More handmade gift hampers</h2><div className="grid grid-cols-2 gap-4 md:grid-cols-4">{related.map(h=><Link key={h.hamperId} href={hamperPath(h)} className="site-card overflow-hidden p-3"><div className="relative aspect-square rounded-xl overflow-hidden bg-[#eef9fa]"><HamperMediaImage src={h.hamperImage} alt={h.seo?.imageAlt||h.hamperName} sizes="(max-width: 767px) 45vw, 24vw" iconSize={32}/></div><h3 className="mt-3 font-semibold text-[#173b4a]">{h.hamperName}</h3><p className="mt-1 text-sm text-[#065975]">{currencyINR(h.price)}</p>{!h.isAvailableForSale&&<p className="text-xs text-slate-500">Currently unavailable</p>}</Link>)}</div></section>}
             <div className="mt-10">
                 <Link href="/hampers" className="site-button-outline">
                     <ArrowLeft size={17} /> Explore more hampers

@@ -9,12 +9,13 @@ export type Hamper = {
     shortDescription?: string;
     longDescription?: string;
     price: number;
-    seo?: { slug?: string; metaTitle?: string; metaDescription?: string };
+    seo?: { slug?: string; metaTitle?: string; metaDescription?: string; noindex?: boolean; imageAlt?: string };
     tags?: string[];
     isAvailableForSale: boolean;
     maxOrderQuantity: number;
     products?: {
         productId: string;
+        publicSlug?: string | null;
         productName: string | null;
         productImage?: string | null;
         quantity: number;

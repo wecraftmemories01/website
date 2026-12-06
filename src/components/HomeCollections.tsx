@@ -72,7 +72,7 @@ export default function HomeCollections({initialThemes}: {initialThemes?: Theme[
                         Find your kind of happy
                     </h2>
                     <p className="mt-2 max-w-xl text-sm leading-6 text-[#607987]">
-                        Explore collections inspired by celebrations, colors and
+                        Explore crochet collections inspired by celebrations, colors and
                         the people you love.
                     </p>
                 </div>

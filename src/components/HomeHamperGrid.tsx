@@ -86,7 +86,7 @@ export default function HomeHamperGrid({initialHampers}: {initialHampers?: Hampe
                                 <div className="relative aspect-[5/4.5] overflow-hidden bg-[#eef9fa]">
                                     <HamperMediaImage
                                         src={hamper.hamperImage}
-                                        alt={hamper.hamperName}
+                                        alt={hamper.seo?.imageAlt?.trim() || hamper.hamperName}
                                         sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
                                         iconSize={48}
                                         className="object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none"

@@ -5,6 +5,7 @@ import { publicImageUrl } from "@/lib/publicImageUrl";
 
 import React, { useEffect, useMemo, useState } from "react";
 import DOMPurify from "dompurify";
+import { plainTextFromHtml } from "@/lib/hamperDisplay";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight, Check, Heart, Maximize2, ShoppingBag, Truck, PackageCheck, X } from "lucide-react";
@@ -30,6 +31,7 @@ type Product = {
     productName: string;
     seoSlug?: string;
     productImage?: string;
+    imageAlt?: string;
     shortDescription?: string;
     longDescription?: string;
     isAvailableForSale?: boolean;
@@ -96,7 +98,7 @@ function parseStockValue(raw: Product["sellStockQuantity"]): number {
     return 0;
 }
 
-export default function ProductClient({ product }: { product: Product }) {
+export default function ProductClient({ product, initialRecommendations }: { product: Product; initialRecommendations?: import("@/types/product").Product[] }) {
     const router = useRouter();
     const addingRef = React.useRef(false);
 
@@ -123,6 +125,7 @@ export default function ProductClient({ product }: { product: Product }) {
     const [selectedIndex, setSelectedIndex] = useState(0);
     const currentIndex = Math.min(selectedIndex, Math.max(0, images.length - 1));
     const selectedImage = images[currentIndex] || null;
+    const imageAlt = selectedImage === primaryImage ? product.imageAlt?.trim() || productName : productImages.find(p => normalizeImage(p.imagePath ?? p.imageId) === selectedImage)?.title?.trim() || `${productName} — view ${currentIndex+1}`;
     const dialogRef = React.useRef<HTMLDialogElement>(null);
     const actionsRef = React.useRef<HTMLDivElement>(null);
     const [showDock, setShowDock] = useState(false);
@@ -164,7 +167,7 @@ export default function ProductClient({ product }: { product: Product }) {
         );
     }, [productAttributes]);
 
-    const [sanitizedHTML, setSanitizedHTML] = useState("");
+    const [sanitizedHTML, setSanitizedHTML] = useState<string|null>(null);
     useEffect(() => {
         setSanitizedHTML(typeof longDescription === "string" ? DOMPurify.sanitize(longDescription) : "");
     }, [longDescription]);
@@ -478,7 +481,7 @@ export default function ProductClient({ product }: { product: Product }) {
                 <section className="wcm-pdp-gallery" data-multiple={images.length>1} aria-label="Product photographs">
                     <div className="wcm-pdp-photo">
                         {selectedImage ? <button className="wcm-pdp-enlarge" type="button" aria-label={`Enlarge ${productName} photo ${currentIndex + 1}`} onClick={()=>{if(dialogRef.current){dialogRef.current.showModal();setLightboxOpen(true);}}}>
-                            <Image src={selectedImage} alt={`${productName} — view ${currentIndex + 1}`} fill priority={currentIndex===0} sizes="(max-width: 767px) 94vw, (max-width: 1100px) 48vw, 620px" className="object-contain"/>
+                            <Image src={selectedImage} alt={imageAlt} fill priority={currentIndex===0} sizes="(max-width: 767px) 94vw, (max-width: 1100px) 48vw, 620px" className="object-contain"/>
                             <span className="wcm-pdp-zoom"><Maximize2 size={17}/> <span>Zoom</span></span>
                         </button> : <Image src="/no-image-placeholder.png" alt="Product photograph unavailable" fill sizes="(max-width: 767px) 94vw, 50vw" className="object-contain"/>}
                         {images.length>1&&<><button type="button" className="wcm-pdp-photo-prev" aria-label="Previous photo" onClick={()=>movePhoto(-1)}><ChevronLeft size={22}/></button><button type="button" className="wcm-pdp-photo-next" aria-label="Next photo" onClick={()=>movePhoto(1)}><ChevronRight size={22}/></button><span className="wcm-pdp-photo-count" aria-live="polite">{currentIndex+1} / {images.length}</span></>}
@@ -502,15 +505,15 @@ export default function ProductClient({ product }: { product: Product }) {
                 <a href="#product-information">Product details</a><a href="#product-reviews">Customer reviews</a><Link href="/products">Continue shopping</Link>
             </nav>
             <section className="wcm-pdp-information" id="product-information" aria-label="More about this product" >
-                <div className="wcm-pdp-about"><span className="boutique-kicker">GET TO KNOW YOUR GIFT</span><h2>Product details</h2>{longDescription?<div className="prose max-w-none wcm-pdp-long" dangerouslySetInnerHTML={{__html:sanitizedHTML}}/>:null}<div className="wcm-pdp-policy-list"><details><summary><Truck size={19}/> Shipping &amp; delivery</summary><p>Delivery charges and timing are confirmed for your address at checkout. <Link href="/shipping">Read our shipping policy.</Link></p></details><details><summary><PackageCheck size={19}/> Returns &amp; refunds</summary><p>Check the applicable conditions before ordering. <Link href="/returns">Read our returns policy.</Link></p></details></div></div>
+                <div className="wcm-pdp-about"><span className="boutique-kicker">GET TO KNOW YOUR GIFT</span><h2>Product details</h2>{longDescription?(sanitizedHTML===null?<p className="wcm-pdp-long whitespace-pre-line">{plainTextFromHtml(longDescription)}</p>:<div className="prose max-w-none wcm-pdp-long" dangerouslySetInnerHTML={{__html:sanitizedHTML}}/>):null}<div className="wcm-pdp-policy-list"><details><summary><Truck size={19}/> Shipping &amp; delivery</summary><p>Delivery charges and timing are confirmed for your address at checkout. <Link href="/shipping">Read our shipping policy.</Link></p></details><details><summary><PackageCheck size={19}/> Returns &amp; refunds</summary><p>Check the applicable conditions before ordering. <Link href="/returns">Read our returns policy.</Link></p></details></div></div>
                 <div className="wcm-pdp-specs"><h3>Product specifications</h3>{visibleProductAttributes.length>0?<><div className="wcm-pdp-units" role="group" aria-label="Measurement units"><button type="button" aria-pressed={unitSystem==='metric'} onClick={()=>setUnitSystem('metric')}>g / cm</button><button type="button" aria-pressed={unitSystem==='converted'} onClick={()=>setUnitSystem('converted')}>kg / in</button></div><dl>{visibleProductAttributes.map((attr,i)=>{const name=attr.attributePublicName;const rawValue=parseFloat(attr.value);let value=attr.value;if(Number.isFinite(rawValue)){if(name==='Weight')value=unitSystem==='metric'?`${formatNumber(rawValue,0)} g`:`${formatNumber(toKg(rawValue))} kg`;if(['Width','Length','Height'].includes(name))value=unitSystem==='metric'?`${formatNumber(rawValue)} cm`:`${formatNumber(toInches(rawValue))} in`;}return <div key={`${attr.attributeId}-${i}`}><dt>{name}</dt><dd>{value}</dd></div>;})}</dl></>:<p>Additional specifications are not listed.</p>}
                 </div>
             </section>
             <VerifiedReviews productId={_id}/>
-            <section className="wcm-pdp-related" id="product-recommendations"><ProductRecommendations context="product" productId={_id}/></section>
+            <section className="wcm-pdp-related" id="product-recommendations"><ProductRecommendations context="product" productId={_id} initial={initialRecommendations}/></section>
             <RecentlyViewed id={_id} name={productName} slug={product.seoSlug} image={primaryImage}/>
             <dialog ref={dialogRef} className="wcm-pdp-lightbox" aria-label="Enlarged product photographs" onClose={()=>setLightboxOpen(false)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close();}} onKeyDown={e=>{if(e.key==='ArrowLeft')movePhoto(-1);if(e.key==='ArrowRight')movePhoto(1);}}>
-                <div className="wcm-pdp-lightbox-inner"><button className="wcm-pdp-lightbox-close" type="button" aria-label="Close photo viewer" onClick={()=>dialogRef.current?.close()}><X size={24}/></button>{selectedImage&&lightboxOpen&&<Image src={selectedImage} alt={`${productName} — enlarged view ${currentIndex+1}`} fill sizes="95vw" className="object-contain"/>}{images.length>1&&<><button type="button" className="wcm-pdp-photo-prev" aria-label="Previous photo" onClick={()=>movePhoto(-1)}><ChevronLeft size={24}/></button><button type="button" className="wcm-pdp-photo-next" aria-label="Next photo" onClick={()=>movePhoto(1)}><ChevronRight size={24}/></button><span className="wcm-pdp-photo-count">{currentIndex+1} / {images.length}</span></>}</div>
+                <div className="wcm-pdp-lightbox-inner"><button className="wcm-pdp-lightbox-close" type="button" aria-label="Close photo viewer" onClick={()=>dialogRef.current?.close()}><X size={24}/></button>{selectedImage&&lightboxOpen&&<Image src={selectedImage} alt={imageAlt} fill sizes="95vw" className="object-contain"/>}{images.length>1&&<><button type="button" className="wcm-pdp-photo-prev" aria-label="Previous photo" onClick={()=>movePhoto(-1)}><ChevronLeft size={24}/></button><button type="button" className="wcm-pdp-photo-next" aria-label="Next photo" onClick={()=>movePhoto(1)}><ChevronRight size={24}/></button><span className="wcm-pdp-photo-count">{currentIndex+1} / {images.length}</span></>}</div>
             </dialog>
             {showDock&&!lightboxOpen&&!cannotPurchase&&<div className="wcm-pdp-dock" role="region" aria-label="Quick purchase"><div><span>{priceDisplay!=null?formatINR(priceDisplay):'Price unavailable'}</span><small>{productName}</small></div><button type="button" className="site-button-primary" disabled={purchaseDisabled} onClick={addAction}><ShoppingBag size={17}/>{addLabel}</button><button type="button" className="site-button-outline" disabled={purchaseDisabled} onClick={buyAction}>Buy now</button></div>}
             {toast&&<div className="wcm-pdp-toast" role="status">{toast}</div>}

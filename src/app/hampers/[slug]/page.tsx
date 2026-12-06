@@ -3,8 +3,9 @@ import { cache } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import HamperDetailClient from "@/components/HamperDetailClient";
 import type { Hamper } from "@/lib/hampers";
-import { resolveHamperImageUrl } from "@/lib/hamperDisplay";
-import { publicJson, PublicApiError, publicUrl, detailPath, cleanDescription } from "@/lib/seo";
+import { pageMetadata, seoDescription, productSchema, breadcrumbSchema } from "@/lib/detailSeo";
+import { JsonLd } from "@/components/SeoMarkup";
+import { publicJson, PublicApiError, detailPath } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 const get = cache(async (slug: string) => {
     try {
@@ -17,10 +18,8 @@ type Props = {params: Promise<{slug: string}>; searchParams: Promise<Record<stri
 export async function generateMetadata({params}: Props): Promise<Metadata> {
     const {slug} = await params; const h = await get(slug);
     const title = h.seo?.metaTitle?.trim() || `${h.hamperName} | We Craft Memories`;
-    const description = cleanDescription(h.seo?.metaDescription) || cleanDescription(h.shortDescription) || `Explore ${h.hamperName}, a curated gift from We Craft Memories.`;
-    const url = publicUrl(detailPath("hampers", h.seo?.slug || h.hamperId));
-    const image = resolveHamperImageUrl(h.hamperImage);
-    return {title, description, alternates:{canonical:url}, openGraph:{title,description,url,siteName:"We Craft Memories",images:image?[image]:[]}, twitter:{card:"summary_large_image",title,description,images:image?[image]:[]}};
+    const description = seoDescription(h.seo?.metaDescription,h.shortDescription,h.longDescription,`Explore ${h.hamperName}, a curated gift from We Craft Memories.`);
+    return pageMetadata({title,description,path:detailPath("hampers",h.seo?.slug||h.hamperId),image:h.hamperImage,noindex:h.seo?.noindex===true});
 }
 export default async function Page({params, searchParams}: Props) {
     const {slug} = await params; const h = await get(slug);
@@ -28,5 +27,9 @@ export default async function Page({params, searchParams}: Props) {
         const q = new URLSearchParams(); for (const [k,v] of Object.entries(await searchParams)) { if (Array.isArray(v)) v.forEach(x=>q.append(k,x)); else if (v !== undefined) q.append(k,v); }
         permanentRedirect(detailPath("hampers",h.seo.slug)+(q.size?`?${q}`:""));
     }
-    return <HamperDetailClient key={h.hamperId} initial={h} />;
+    const path = detailPath("hampers",h.seo?.slug||h.hamperId);
+    const crumbs=[{name:"Home",path:"/"},{name:"Gift hampers",path:"/hampers"},{name:h.hamperName,path}];
+    const schema=productSchema({name:h.hamperName,description:seoDescription(h.shortDescription,h.longDescription,h.seo?.metaDescription),path,images:[h.hamperImage],sku:h.hamperNumber,price:h.price,available:h.isAvailableForSale&&h.maxOrderQuantity>0});
+    const related=await publicJson<{data:Hamper[]}>(`/hamper/sell/${encodeURIComponent(h.hamperId)}/related`).then(r=>r.data).catch(()=>[]);
+    return <><JsonLd value={schema}/><JsonLd value={breadcrumbSchema(crumbs)}/><HamperDetailClient key={h.hamperId} initial={h} related={related}/></>;
 }

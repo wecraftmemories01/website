@@ -4,7 +4,7 @@ export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || "https://wecraft
 export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "http://localhost:3000/v1").replace(/\/+$/, "");
 export const publicUrl = (path: string) => `${SITE_ORIGIN}${path}`;
 export const detailPath = (kind: string, slug: string) => `/${kind}/${encodeURIComponent(slug)}`;
-export const cleanDescription = (value?: string | null) => plainTextFromHtml(value);
+export const cleanDescription = (value?: string | null) => plainTextFromHtml(value?.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " "));
 export type SearchParams = Record<string, string | string[] | undefined>;
 export const pageNumber = (params: SearchParams) => {
     const n = Number(params.page ?? 1);
@@ -16,7 +16,11 @@ export const pagedPath = (path: string, page: number) => page > 1 ? `${path}?pag
 export function listingMetadata(path: string, title: string, description: string, params: SearchParams): Metadata {
     const page = pageNumber(params);
     const filtered = isFiltered(params);
-    return { title: page > 1 ? `${title} – Page ${page}` : title, description,
+    const pageTitle = page > 1 ? `${title} – Page ${page}` : title;
+    const canonical = publicUrl(pagedPath(path, filtered ? 1 : page));
+    return { title: pageTitle, description,
+        openGraph: { title: pageTitle, description, url: canonical, siteName: "We Craft Memories", images: [publicUrl("/banner.png")] },
+        twitter: { card: "summary_large_image", title: pageTitle, description, images: [publicUrl("/banner.png")] },
         alternates: { canonical: publicUrl(pagedPath(path, filtered ? 1 : page)) },
         ...(filtered ? { robots: { index: false, follow: true } } : {}) };
 }

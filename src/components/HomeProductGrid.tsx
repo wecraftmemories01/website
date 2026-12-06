@@ -17,7 +17,7 @@ export default function HomeProductGrid({ products }: { products: Product[] }) {
                         Find your next favourite
                     </h2>
                     <p className="text-sm text-slate-500 mt-2">
-                        Discover handmade pieces for everyday joy and special moments.
+                        Discover popular handmade crochet gifts, from keychains to flowers and accessories.
                     </p>
                 </div>
                 <Link

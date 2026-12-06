@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { PublicApiError, cleanDescription } from "@/lib/seo";
+import { PublicApiError, detailPath } from "@/lib/seo";
 import { notFound, permanentRedirect } from "next/navigation";
 import StallDetailClient from "@/components/stalls/StallDetailClient";
 import { fetchPublicStall, formatStallRange } from "@/lib/stalls";
-import { publicImageUrl } from "@/lib/publicImageUrl";
+import { pageMetadata, seoDescription, breadcrumbSchema, exhibitionSchema } from "@/lib/detailSeo";
+import { JsonLd, Breadcrumbs } from "@/components/SeoMarkup";
 
 export const dynamic = "force-dynamic";
 const getStall = cache(async (id: string) => { try { return await fetchPublicStall(id); } catch(error) { if(error instanceof PublicApiError && error.status === 404) notFound(); throw error; } });
@@ -14,48 +15,15 @@ type RouteProps = {
     params: Promise<{ stallId: string }>;
     searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
-const SITE_ORIGIN = (
-    process.env.NEXT_PUBLIC_SITE_URL || "https://wecraftmemories.com"
-).replace(/\/+$/, "");
-
 export async function generateMetadata({
     params,
 }: RouteProps): Promise<Metadata> {
     const { stallId } = await params;
     const stall = await getStall(stallId);
     const slug = stall.slug || stallId;
-    const canonicalUrl = `${SITE_ORIGIN}/stalls/${encodeURIComponent(slug)}`;
-    const title = `${stall.name} | Visit We Craft Memories`;
-    const description = cleanDescription(stall.description) || [
-        `Visit We Craft Memories at ${stall.name}`,
-        stall.locationName || stall.address,
-        formatStallRange(stall),
-        "Explore handmade gifts, directions and daily opening hours.",
-    ]
-        .filter(Boolean)
-        .join(" · ");
-
-    const image = publicImageUrl(stall.products[0]?.image);
-
-    return {
-        title,
-        description,
-        alternates: { canonical: canonicalUrl },
-        openGraph: {
-            type: "website",
-            title,
-            description,
-            url: canonicalUrl,
-            siteName: "We Craft Memories",
-            ...(image ? { images: [{ url: image }] } : {}),
-        },
-        twitter: {
-            card: "summary_large_image",
-            title,
-            description,
-            ...(image ? { images: [image] } : {}),
-        },
-    };
+    const title = stall.seo?.metaTitle?.trim() || `${stall.name} | We Craft Memories`;
+    const description = seoDescription(stall.seo?.metaDescription,stall.description,[stall.status==="completed"?`Our exhibition at ${stall.name}`:`Visit We Craft Memories at ${stall.name}`,stall.locationName||stall.address,formatStallRange(stall)].filter(Boolean).join(" · "));
+    return pageMetadata({title,description,path:detailPath("stalls",slug),image:stall.products[0]?.image,noindex:stall.seo?.noindex===true});
 }
 
 export default async function StallDetailPage({
@@ -72,5 +40,8 @@ export default async function StallDetailPage({
         }
         permanentRedirect(`/stalls/${encodeURIComponent(stall.slug)}${query.size ? `?${query}` : ""}`);
     }
-    return <StallDetailClient key={stallId} stallId={stallId} initial={stall} />;
+    const path=detailPath("stalls",stall.slug||stall.id);
+    const crumbs=[{name:"Home",path:"/"},{name:"Exhibitions",path:"/stalls"},{name:stall.name,path}];
+    const event=exhibitionSchema(stall,path);
+    return <>{event&&<JsonLd value={event}/>}<JsonLd value={breadcrumbSchema(crumbs)}/><Breadcrumbs items={crumbs}/><StallDetailClient key={stallId} stallId={stallId} initial={stall}/></>;
 }

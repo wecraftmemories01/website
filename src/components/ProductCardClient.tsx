@@ -217,7 +217,7 @@ export default function ProductCardClient({
                         >
                             <Image
                                 src={imageUrl}
-                                alt={product.productName || "Product"}
+                                alt={product.imageAlt?.trim() || product.productName || "Product"}
                                 fill
                                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1536px) 25vw, 20vw"
                                 className="wcm-card-photo object-contain p-2 transition-transform duration-500 ease-out group-hover:scale-[1.055] motion-reduce:transform-none"

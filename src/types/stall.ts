@@ -19,6 +19,7 @@ export interface PublicStall {
     name: string;
     stallNumber: string;
     description: string;
+    seo?: {metaTitle?:string;metaDescription?:string;noindex?:boolean;eventEligible?:boolean};
     locationName: string;
     address: string;
     schedule: StallDay[];
