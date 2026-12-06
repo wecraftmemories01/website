@@ -1,3 +1,5 @@
+import {relatedCollections} from "@/lib/collections";
+import {RelatedCollectionLinks} from "@/components/CollectionCards";
 import "./product-details.css";
 import { pageMetadata, seoDescription, productSchema, breadcrumbSchema } from "@/lib/detailSeo";
 import { JsonLd } from "@/components/SeoMarkup";
@@ -58,5 +60,6 @@ export default async function Page({
         available:productData.isAvailableForSale===true && Number(productData.sellStockQuantity)>0});
     const crumbs=[{name:"Home",path:"/"},{name:"Shop",path:"/products"},{name:productData.productName,path}];
     const recommendations = await publicJson<{recommendations:Product[]}>(`/product/sell/${encodeURIComponent(productData._id)}/recommendations`).then(r=>r.recommendations).catch(()=>undefined);
-    return <><JsonLd value={schema}/><JsonLd value={breadcrumbSchema(crumbs)}/><ProductClient key={productData._id} product={productData} initialRecommendations={recommendations}/></>;
+    const collections=await relatedCollections("product",String(productData._id)).catch(()=>[]);
+    return <><JsonLd value={schema}/><JsonLd value={breadcrumbSchema(crumbs)}/><ProductClient key={productData._id} product={productData} initialRecommendations={recommendations}/><RelatedCollectionLinks items={collections}/></>;
 }

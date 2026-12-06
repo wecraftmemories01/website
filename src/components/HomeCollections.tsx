@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Sparkles } from "lucide-react";
+import type { Collection } from "@/lib/collections";
 import { motion } from "framer-motion";
 
 export type Theme = {
@@ -11,10 +12,12 @@ export type Theme = {
     publicName?: string;
     name?: string;
     image?: string;
+    href?: string;
+    imageAlt?: string;
 };
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE;
 
-export default function HomeCollections({initialThemes}: {initialThemes?: Theme[]} = {}) {
+export default function HomeCollections({initialThemes,initialCollections=[]}: {initialThemes?: Theme[];initialCollections?: Collection[]} = {}) {
     const [themes, setThemes] = useState<Theme[]>(initialThemes ?? []);
     const [loading, setLoading] = useState(initialThemes === undefined);
 
@@ -59,7 +62,10 @@ export default function HomeCollections({initialThemes}: {initialThemes?: Theme[
                 ))}
             </div>
         );
-    if (!themes.length) return null;
+    const promoted=initialCollections.filter(c=>c.featured).map(c=>({_id:`collection:${c.slug}`,name:c.name,publicName:c.name,image:c.image||undefined,imageAlt:c.seo.imageAlt,href:`/collections/${encodeURIComponent(c.slug)}`}));
+    const mapped=themes.filter(t=>!initialCollections.some(c=>c.featured&&c.homeThemeId===t._id)).map(t=>{const c=initialCollections.find(c=>c.homeThemeId===t._id);return c?{...t,href:`/collections/${encodeURIComponent(c.slug)}`}:t;});
+    const display: Theme[]=[...promoted,...mapped];
+    if (!display.length) return null;
 
     return (
         <section aria-label="Shop by collection">
@@ -77,14 +83,14 @@ export default function HomeCollections({initialThemes}: {initialThemes?: Theme[
                     </p>
                 </div>
                 <Link
-                    href="/products"
+                    href={initialCollections.some(c=>c.listed)?"/collections":"/products"}
                     className="site-button-outline !min-h-11"
                 >
                     Explore all <ArrowRight size={17} />
                 </Link>
             </div>
             <div className="boutique-collection-grid grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
-                {themes.slice(0, 8).map((theme, i) => (
+                {display.slice(0, 8).map((theme, i) => (
                     <motion.div
                         key={theme._id}
                         initial={false}
@@ -97,7 +103,7 @@ export default function HomeCollections({initialThemes}: {initialThemes?: Theme[
                         className="min-w-0"
                     >
                         <Link
-                            href={`/products?theme=${encodeURIComponent(theme._id)}`}
+                            href={theme.href||`/products?theme=${encodeURIComponent(theme._id)}`}
                             className="boutique-collection-card group relative block aspect-[5/4] overflow-hidden rounded-[22px] border border-[#deedef] bg-[linear-gradient(135deg,#d5f5fa,#ffe7dc)] shadow-[0_10px_26px_rgba(29,63,40,.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_45px_rgba(29,63,40,.14)] sm:rounded-[26px] motion-reduce:transform-none"
                             aria-label={`Shop ${theme.publicName || theme.name || "collection"}`}
                         >
@@ -105,7 +111,7 @@ export default function HomeCollections({initialThemes}: {initialThemes?: Theme[
                                 <Image
                                     src={theme.image}
                                     alt={
-                                        theme.publicName ||
+                                        theme.imageAlt || theme.publicName ||
                                         theme.name ||
                                         "Handmade collection"
                                     }

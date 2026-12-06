@@ -111,6 +111,7 @@ export default function Footer({
                                 All handmade gifts
                             </Link>
                         </li>
+                        <li><Link className="hover:text-[#065975]" href="/collections">Shop collections</Link></li>
                         <li>
                             <Link
                                 className="hover:text-[#065975]"

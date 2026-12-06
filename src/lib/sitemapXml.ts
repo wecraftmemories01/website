@@ -1,5 +1,5 @@
 import { publicUrl, detailPath } from "./seo";
-export const groups = ["pages", "products", "hampers", "stalls"] as const;
+export const groups = ["pages", "products", "hampers", "stalls", "collections"] as const;
 const entities: Record<string, string> = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"};
 const escapeXml = (s: string) => s.replace(/[&<>"']/g, c => entities[c]);
 const declaration = '<?xml version="1.0" encoding="UTF-8"?>';

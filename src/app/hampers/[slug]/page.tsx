@@ -1,3 +1,5 @@
+import {relatedCollections} from "@/lib/collections";
+import {RelatedCollectionLinks} from "@/components/CollectionCards";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -31,5 +33,6 @@ export default async function Page({params, searchParams}: Props) {
     const crumbs=[{name:"Home",path:"/"},{name:"Gift hampers",path:"/hampers"},{name:h.hamperName,path}];
     const schema=productSchema({name:h.hamperName,description:seoDescription(h.shortDescription,h.longDescription,h.seo?.metaDescription),path,images:[h.hamperImage],sku:h.hamperNumber,price:h.price,available:h.isAvailableForSale&&h.maxOrderQuantity>0});
     const related=await publicJson<{data:Hamper[]}>(`/hamper/sell/${encodeURIComponent(h.hamperId)}/related`).then(r=>r.data).catch(()=>[]);
-    return <><JsonLd value={schema}/><JsonLd value={breadcrumbSchema(crumbs)}/><HamperDetailClient key={h.hamperId} initial={h} related={related}/></>;
+    const collections=await relatedCollections("hamper",String(h.hamperId)).catch(()=>[]);
+    return <><JsonLd value={schema}/><JsonLd value={breadcrumbSchema(crumbs)}/><HamperDetailClient key={h.hamperId} initial={h} related={related}/><RelatedCollectionLinks items={collections}/></>;
 }

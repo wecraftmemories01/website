@@ -7,9 +7,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
     if (!kind) return new Response("Not found", { status: 404 });
     if (kind === "pages") return xmlResponse(urlset(["/", "/products", "/hampers", "/stalls", "/contact", "/shipping", "/returns", "/privacy", "/terms"].map(path => ({path}))));
     try {
-        const { entries } = await publicJson<{entries: {slug: string; lastModified?: string}[]}>(`/seo/sitemap/${kind}`);
+        const { entries, includeDirectory } = await publicJson<{entries: {slug: string; lastModified?: string}[]; includeDirectory?: boolean}>(`/seo/sitemap/${kind}`);
         if (!Array.isArray(entries) || entries.length > 50000) throw new Error("Invalid sitemap response");
-        return xmlResponse(urlset(detailEntries(kind, entries)));
+        return xmlResponse(urlset([...(kind === "collections" && includeDirectory ? [{path:"/collections"}] : []),...detailEntries(kind, entries)]));
     } catch (error) {
         console.error("Sitemap unavailable", kind, error);
         return new Response("Sitemap temporarily unavailable", {status:503, headers:{"Retry-After":"300", "Cache-Control":"no-store"}});

@@ -15,10 +15,11 @@ import HomeHamperGrid from "@/components/HomeHamperGrid";
 import { fetchCartFromApi } from "@/lib/cart";
 import { getStoredAccessToken } from "@/lib/auth";
 import type { Hamper } from "@/lib/hampers";
+import type { Collection } from "@/lib/collections";
 import type { Theme } from "@/components/HomeCollections";
 import type { Product } from "@/types/product";
 
-export default function HomePage({initialProducts, initialHampers, initialThemes}: {initialProducts?: Product[]; initialHampers?: Hamper[]; initialThemes?: Theme[]}) {
+export default function HomePage({initialProducts, initialHampers, initialThemes, initialCollections}: {initialProducts?: Product[]; initialHampers?: Hamper[]; initialThemes?: Theme[]; initialCollections?: Collection[]}) {
     const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
     const [loading, setLoading] = useState(initialProducts === undefined);
     useEffect(() => {
@@ -65,7 +66,7 @@ export default function HomePage({initialProducts, initialHampers, initialThemes
                 {loading ? <div aria-label="Loading featured products" role="status"><h2 className="site-section-title mb-5">Little things to love</h2><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{[0,1,2,3].map(i=><div key={i} className="aspect-[3/4] rounded-2xl bg-[#eefafc] animate-pulse"/>)}</div></div> : products.length > 0 ? <HomeProductGrid products={products}/> : <div className="boutique-empty"><h2 className="site-section-title">Discover the collection</h2><p>Find colourful little keepsakes and thoughtful gifts in our shop.</p><Link href="/products" className="site-button-primary">Browse handmade gifts <ArrowRight size={17}/></Link></div>}
             </section>
             <BoutiqueDiscovery />
-            <section className="boutique-home-section" aria-label="Handmade collections"><HomeCollections initialThemes={initialThemes} /></section>
+            <section className="boutique-home-section" aria-label="Handmade collections"><HomeCollections initialThemes={initialThemes} initialCollections={initialCollections} /></section>
             <section className="boutique-home-section boutique-hamper-edit" aria-label="Shop gift hampers"><HomeHamperGrid initialHampers={initialHampers} /></section>
             <section className="boutique-community" aria-label="Our exhibitions">
                 <div className="boutique-community-photo"><Image src="/images/stall_nov_2025/stall-1.jpeg" alt="A customer moment at a We Craft Memories exhibition" fill sizes="(max-width: 767px) 90vw, 42vw" className="object-cover"/><span>Real moments, real memories.</span></div>

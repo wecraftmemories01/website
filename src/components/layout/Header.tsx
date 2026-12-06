@@ -26,6 +26,7 @@ interface HeaderProps {
 const links = [
     { label: "Home", href: "/" },
     { label: "Shop all", href: "/products" },
+    { label: "Collections", href: "/collections" },
     { label: "Gift hampers", href: "/hampers" },
     { label: "Our stalls", href: "/stalls" },
     { label: "Contact", href: "/contact" },
@@ -42,6 +43,8 @@ export default function Header({
     const drawerRef = useRef<HTMLDivElement>(null);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
     const cartCountRequestRef = useRef(0);
+    const [collectionLinks,setCollectionLinks]=useState<{name:string;slug:string}[]>([]);
+    useEffect(()=>{const controller=new AbortController();const base=(process.env.NEXT_PUBLIC_API_BASE||"").replace(/\/+$/,"");if(base)fetch(`${base}/collections`,{signal:controller.signal}).then(r=>r.ok?r.json():null).then(r=>{if(Array.isArray(r?.data))setCollectionLinks(r.data.filter((c:{navigation:boolean})=>c.navigation).slice(0,12));}).catch(()=>{});return ()=>controller.abort();},[]);
     const [menuOpen, setMenuOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [cartCount, setCartCount] = useState(0);
@@ -158,7 +161,7 @@ export default function Header({
                         </div>
                     </div>
                     <div className="boutique-nav-row">
-                        <nav className="boutique-nav" aria-label="Main navigation">{links.map(link=>navLink(link.label,link.href))}</nav>
+                        <nav className="boutique-nav" aria-label="Main navigation">{links.map(link=>link.href==="/collections"&&collectionLinks.length?<div key={link.href} className="group relative flex items-center">{navLink(link.label,link.href)}<div className="invisible absolute left-0 top-full z-50 min-w-[250px] rounded-xl border bg-white p-2 opacity-0 shadow-lg group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">{collectionLinks.map(c=><Link key={c.slug} className="block rounded-lg px-3 py-2 text-sm hover:bg-[#eef9fa]" href={`/collections/${encodeURIComponent(c.slug)}`}>{c.name}</Link>)}</div></div>:navLink(link.label,link.href))}</nav>
                         <div className="boutique-delivery"><MapPin size={17}/><span>Deliver to</span><DeliveryPincodeInput/></div>
                     </div>
                 </div>
@@ -210,6 +213,7 @@ export default function Header({
                                 {links.map((link) =>
                                     navLink(link.label, link.href, true),
                                 )}
+                                {collectionLinks.map(c=>navLink(c.name,`/collections/${encodeURIComponent(c.slug)}`,true))}
                             </nav>
                             <div className="mx-4 border-t border-slate-100 pt-5 space-y-3">
                                 <p className="text-xs uppercase tracking-wider font-bold text-slate-400">
