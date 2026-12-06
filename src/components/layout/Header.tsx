@@ -29,6 +29,7 @@ const links = [
     { label: "Collections", href: "/collections" },
     { label: "Gift hampers", href: "/hampers" },
     { label: "Our stalls", href: "/stalls" },
+    { label: "Journal", href: "/journal" },
     { label: "Contact", href: "/contact" },
     { label: "Track order", href: "/track-order" },
 ];
