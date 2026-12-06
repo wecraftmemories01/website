@@ -5,6 +5,7 @@ type RemotePattern = NonNullable<
 >[number];
 
 const remotePatterns: RemotePattern[] = [
+    { protocol: "https", hostname: "cdn.wecraftmemories.com", pathname: "/uploads/**" },
     // Local API: website is normally localhost:3002 and API localhost:3000.
     {
         protocol: "http",
@@ -36,6 +37,7 @@ const remotePatterns: RemotePattern[] = [
 for (const envUrl of [
     process.env.NEXT_PUBLIC_API_BASE,
     process.env.NEXT_PUBLIC_HAMPER_IMAGE_ORIGIN,
+    process.env.NEXT_PUBLIC_MEDIA_ORIGIN,
 ]) {
     if (!envUrl || !/^https?:\/\//i.test(envUrl)) continue;
     try {
