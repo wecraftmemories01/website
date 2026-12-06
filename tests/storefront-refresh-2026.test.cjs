@@ -22,14 +22,14 @@ test("product filters preserve empty matches, URL selections and responsive draw
     assert.doesNotMatch(src, /max-h-\[calc\(100dvh/);
     assert.match(filters, /Search gifts/);
     assert.match(filters, /Price range/);
-    assert.match(read("src/app/layout.tsx"), /max-w-\[1760px\]/);
+    assert.match(read("src/app/layout.tsx"), /max-w-\[1480px\]/);
 });
 
 test("products and hampers retain visible cart call to actions on smaller displays", () => {
     const product = read("src/components/ProductDetails.tsx");
-    const hamper = read("src/app/hampers/[slug]/page.tsx");
-    assert.match(product, /product-mobile-dock/);
-    assert.match(product, /wcm-buy-dock/);
+    const hamper = read("src/components/HamperDetailClient.tsx");
+    assert.match(product, /wcm-pdp-dock/);
+    assert.match(product, /IntersectionObserver/);
     assert.match(hamper, /wcm-buy-dock/);
     assert.match(hamper, /onClick=\{add\}/);
     assert.ok(

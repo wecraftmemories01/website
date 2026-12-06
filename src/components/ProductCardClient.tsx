@@ -1,4 +1,5 @@
 "use client";
+import {trackStep} from "@/lib/storefront";
 import { publicImageUrl } from "@/lib/publicImageUrl";
 
 import { useRouter } from "next/navigation";
@@ -6,7 +7,7 @@ import React, { useEffect, useMemo, useState, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { Product as ProdType } from "../types/product";
-import { ShoppingCart, Check, Heart, ArrowUpRight } from "lucide-react";
+import { ShoppingCart, Check, Heart } from "lucide-react";
 import { addToCart, isInCart } from "../lib/cart";
 import { hasValidSellPrice } from "@/lib/productPricing";
 import favouritesClient from "../lib/favouritesClient";
@@ -141,17 +142,11 @@ export default function ProductCardClient({
     const discountedPrice = product.latestSalePrice?.discountedPrice;
     const hasPrice = hasValidSellPrice(product.latestSalePrice);
     const stock = useMemo(
-        () =>
-            formatStock(
-                product.sellStockQuantity ?? product.sellStockDisplayQuantity,
-            ),
-        [product.sellStockQuantity, product.sellStockDisplayQuantity],
+        () => product.isAvailableForSale === false ? {isInStock:false,label:"Unavailable"} : formatStock(product.sellStockQuantity ?? product.sellStockDisplayQuantity),
+        [product.sellStockQuantity, product.sellStockDisplayQuantity, product.isAvailableForSale],
     );
 
-    const isOnSale =
-        discountedPrice &&
-        actualPrice &&
-        Number(discountedPrice) < Number(actualPrice);
+    const isOnSale = hasPrice && Number(discountedPrice) < Number(actualPrice);
 
     const inferredType: "SELL" | "RENT" = useMemo(() => {
         const raw = String(product.sellStockQuantity ?? "");
@@ -212,9 +207,9 @@ export default function ProductCardClient({
     return (
         <>
             <div className="block h-full min-w-0">
-                <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-[#dcebf0] bg-white shadow-[0_10px_27px_rgba(27,65,42,.055)] transition-all duration-300 hover:-translate-y-1 hover:border-[#a2d5df] hover:shadow-[0_22px_45px_rgba(27,65,42,.13)] focus-within:ring-2 focus-within:ring-[#6dbcc9] sm:rounded-[26px] motion-reduce:transform-none">
+                <article className="boutique-product-card group relative flex h-full min-w-0 flex-col">
                     {/* IMAGE */}
-                    <div className="relative aspect-[1/1.08] w-full overflow-hidden bg-[radial-gradient(ellipse_at_50%_40%,#fffdf9_7%,#eefafc_72%,#dff1f6_100%)]">
+                    <div className="boutique-product-image relative aspect-square w-full overflow-hidden">
                         <Link
                             href={productUrl}
                             className="absolute inset-0"
@@ -225,16 +220,13 @@ export default function ProductCardClient({
                                 alt={product.productName || "Product"}
                                 fill
                                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1536px) 25vw, 20vw"
-                                className="object-contain p-2 sm:p-3 transition-transform duration-500 ease-out group-hover:scale-[1.08] motion-reduce:transform-none"
+                                className="wcm-card-photo object-contain p-2 transition-transform duration-500 ease-out group-hover:scale-[1.055] motion-reduce:transform-none"
                                 onError={() => setImgError(true)}
                             />
                         </Link>
 
-                        <span className="pointer-events-none absolute bottom-3 left-3 hidden items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-semibold text-[#065975] shadow-sm backdrop-blur-sm transition-transform duration-300 group-hover:translate-x-1 sm:inline-flex">
-                            See details <ArrowUpRight size={13} />
-                        </span>
                         {isOnSale && (
-                            <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-[#fff0e0] px-2.5 py-1.5 text-[10px] font-extrabold text-[#99501c] shadow-sm sm:left-3 sm:top-3 sm:text-xs">
+                            <span className="wcm-card-offer pointer-events-none absolute left-2 top-2 rounded-full bg-[#fff0e0] px-2.5 py-1.5 text-[10px] font-extrabold text-[#99501c] shadow-sm sm:left-3 sm:top-3 sm:text-xs">
                                 Special price
                             </span>
                         )}
@@ -248,7 +240,7 @@ export default function ProductCardClient({
                             }
                             onClick={handleToggleWish}
                             disabled={loadingWish}
-                            className={`absolute top-2 right-2 sm:top-3 sm:right-3 z-10 grid min-h-10 min-w-10 place-items-center rounded-full shadow-sm transition duration-200 hover:scale-105
+                            className={`wcm-card-favourite absolute top-2 right-2 sm:top-3 sm:right-3 z-10 grid min-h-10 min-w-10 place-items-center rounded-full shadow-sm transition duration-200 hover:scale-105
                                 ${
                                     wish
                                         ? "bg-rose-500 text-white"
@@ -264,15 +256,15 @@ export default function ProductCardClient({
                     </div>
 
                     {/* CONTENT */}
-                    <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4 xl:p-5">
-                        <p className="mb-1.5 truncate text-[10px] font-bold uppercase tracking-[.12em] text-[#788b91] sm:text-[11px]">
+                    <div className="boutique-product-info flex min-w-0 flex-1 flex-col">
+                        <p className="wcm-card-category mb-1.5 truncate text-[10px] font-bold uppercase tracking-[.12em] text-[#788b91] sm:text-[11px]">
                             {product.categoryPublicName ||
                                 product.categoryName ||
                                 "Handmade with care"}
                         </p>
                         {/* PRODUCT NAME */}
                         <h3
-                            className="line-clamp-2 min-h-10 text-sm font-extrabold leading-snug text-[#173b4a] sm:text-base"
+                            className="line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-[#173b4a] sm:text-base"
                             title={product.productName}
                         >
                             <Link
@@ -284,14 +276,14 @@ export default function ProductCardClient({
                         </h3>
 
                         {/* PRICE */}
-                        <div className="mt-3 flex min-h-9 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <div className="wcm-card-price mt-2 flex min-h-8 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                             {hasPrice ? (
                                 <>
                                     <span className="text-lg font-extrabold tracking-tight text-[#065975] sm:text-xl">
                                         ₹{formatPrice(discountedPrice)}
                                     </span>
 
-                                    {actualPrice && (
+                                    {isOnSale && (
                                         <span className="text-sm text-slate-400 line-through">
                                             ₹{formatPrice(actualPrice)}
                                         </span>
@@ -305,7 +297,7 @@ export default function ProductCardClient({
                         </div>
 
                         {/* ADD TO CART */}
-                        <div className="mt-auto pt-4">
+                        <div className="wcm-card-action mt-auto pt-2">
                             {stock.isInStock && hasPrice && !added ? (
                                 <button
                                     onClick={async (ev) => {
@@ -334,11 +326,14 @@ export default function ProductCardClient({
 
                                                 if (result?.success) {
                                                     setAdded(true);
+                                                    trackStep("add_to_cart",{currency:"INR",items:[{item_id:product._id,quantity:1}]});
                                                     window.dispatchEvent(
                                                         new Event(
                                                             "cartChanged",
                                                         ),
                                                     );
+                                                } else {
+                                                    setErrorModal({open:true,message:"Could not add this item to your bag. Please try again."});
                                                 }
                                             } else {
                                                 // GUEST USER → LOCAL STORAGE CART
@@ -383,6 +378,7 @@ export default function ProductCardClient({
                                                 );
 
                                                 setAdded(true);
+                                                    trackStep("add_to_cart",{currency:"INR",items:[{item_id:product._id,quantity:1}]});
 
                                                 window.dispatchEvent(
                                                     new Event("cartChanged"),
@@ -401,14 +397,14 @@ export default function ProductCardClient({
                                         }
                                     }}
                                     disabled={loadingAdd}
-                                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[13px] bg-[#065975] px-2 py-2 text-xs font-bold text-white shadow-sm transition-all duration-200 hover:bg-[#03465e] hover:shadow-md sm:text-sm"
+                                    className="boutique-card-cta site-button-primary w-full !min-h-11 !px-2"
                                 >
                                     {loadingAdd ? (
                                         "Adding…"
                                     ) : (
                                         <>
                                             <ShoppingCart size={16} />
-                                            Add to Cart
+                                            Add to bag
                                         </>
                                     )}
                                 </button>
@@ -422,7 +418,7 @@ export default function ProductCardClient({
                                     className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e9f4e9] px-2 py-2 text-xs font-bold text-[#065975] transition-colors hover:bg-[#d6ebdc] sm:text-sm"
                                 >
                                     <Check size={16} />
-                                    Go to Cart
+                                    View bag
                                 </button>
                             ) : (
                                 <button
@@ -436,7 +432,7 @@ export default function ProductCardClient({
                         </div>
 
                         {/* STOCK */}
-                        <div className="mt-2 text-[11px] sm:text-xs">
+                        <div className="wcm-card-stock mt-2 text-[11px] sm:text-xs">
                             {stock.isInStock ? (
                                 <span className="inline-flex items-center gap-1 text-[#5b8b6a] font-medium">
                                     ● In stock
@@ -486,14 +482,11 @@ export default function ProductCardClient({
 
             <ConfirmModal
                 open={errorModal.open}
-                title="Login required"
-                description="Please log in to add products to your cart."
-                confirmLabel="Go to Login"
-                cancelLabel="Cancel"
-                onConfirm={() => {
-                    setErrorModal({ open: false, message: "" });
-                    window.location.href = "/login";
-                }}
+                title="Unable to complete the request"
+                description={errorModal.message || "Please try again."}
+                confirmLabel="OK"
+                cancelLabel="Close"
+                onConfirm={() => setErrorModal({ open: false, message: "" })}
                 onCancel={() => {
                     setErrorModal({ open: false, message: "" });
                 }}

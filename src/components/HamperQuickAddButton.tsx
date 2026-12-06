@@ -1,4 +1,5 @@
 "use client";
+import {trackStep} from "@/lib/storefront";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -30,6 +31,7 @@ export default function HamperQuickAddButton({ hamper }: { hamper: Hamper }) {
                     try {
                         await addHamperToCart(hamper, 1);
                         setAdded(true);
+                        trackStep("add_to_cart",{currency:"INR",items:[{item_id:hamper.hamperId,item_name:hamper.hamperName,quantity:1,price:hamper.price}]});
                     } catch (e: any) {
                         setError(typeof e?.response?.data?.error === "string" ? e.response.data.error : e?.message || "Could not add this hamper. Please try again.");
                     } finally {

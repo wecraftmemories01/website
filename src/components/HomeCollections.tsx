@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Sparkles } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 
-type Theme = {
+export type Theme = {
     _id: string;
     publicName?: string;
     name?: string;
@@ -14,12 +14,12 @@ type Theme = {
 };
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE;
 
-export default function HomeCollections() {
-    const [themes, setThemes] = useState<Theme[]>([]);
-    const [loading, setLoading] = useState(true);
-    const reduceMotion = useReducedMotion();
+export default function HomeCollections({initialThemes}: {initialThemes?: Theme[]} = {}) {
+    const [themes, setThemes] = useState<Theme[]>(initialThemes ?? []);
+    const [loading, setLoading] = useState(initialThemes === undefined);
 
     useEffect(() => {
+        if (initialThemes !== undefined) return;
         let active = true;
         if (!API_BASE) {
             setLoading(false);
@@ -43,7 +43,7 @@ export default function HomeCollections() {
             active = false;
             controller.abort();
         };
-    }, []);
+    }, [initialThemes]);
 
     if (loading)
         return (
@@ -69,7 +69,7 @@ export default function HomeCollections() {
                         Find your occasion
                     </p>
                     <h2 className="site-section-title">
-                        Made for every little moment
+                        Find your kind of happy
                     </h2>
                     <p className="mt-2 max-w-xl text-sm leading-6 text-[#607987]">
                         Explore collections inspired by celebrations, colors and
@@ -83,11 +83,11 @@ export default function HomeCollections() {
                     Explore all <ArrowRight size={17} />
                 </Link>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
+            <div className="boutique-collection-grid grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
                 {themes.slice(0, 8).map((theme, i) => (
                     <motion.div
                         key={theme._id}
-                        initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+                        initial={false}
                         whileInView={{ opacity: 1, y: 0 }}
                         viewport={{ once: true, amount: 0.1 }}
                         transition={{
@@ -98,7 +98,7 @@ export default function HomeCollections() {
                     >
                         <Link
                             href={`/products?theme=${encodeURIComponent(theme._id)}`}
-                            className="group relative block aspect-[4/5] overflow-hidden rounded-[22px] border border-[#deedef] bg-[linear-gradient(135deg,#d5f5fa,#ffe7dc)] shadow-[0_10px_26px_rgba(29,63,40,.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_45px_rgba(29,63,40,.14)] sm:rounded-[26px] motion-reduce:transform-none"
+                            className="boutique-collection-card group relative block aspect-[5/4] overflow-hidden rounded-[22px] border border-[#deedef] bg-[linear-gradient(135deg,#d5f5fa,#ffe7dc)] shadow-[0_10px_26px_rgba(29,63,40,.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_45px_rgba(29,63,40,.14)] sm:rounded-[26px] motion-reduce:transform-none"
                             aria-label={`Shop ${theme.publicName || theme.name || "collection"}`}
                         >
                             {theme.image ? (
@@ -122,15 +122,9 @@ export default function HomeCollections() {
                                 aria-hidden="true"
                                 className="absolute inset-0 bg-gradient-to-t from-[#073a4c]/90 via-[#073a4c]/15 to-transparent"
                             />
-                            <span className="absolute left-3 top-3 rounded-full border border-white/40 bg-white/90 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#065975] backdrop-blur-md sm:left-4 sm:top-4">
-                                Handpicked
-                            </span>
                             <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4 sm:p-5 xl:p-6">
                                 <span className="min-w-0">
-                                    <span className="block text-[10px] font-semibold uppercase tracking-[.16em] text-white/75 sm:text-xs">
-                                        Discover
-                                    </span>
-                                    <span className="mt-1.5 block text-base font-extrabold leading-tight text-white sm:text-xl">
+                                    <span className="mt-1.5 block text-base font-semibold leading-tight text-white sm:text-xl">
                                         {theme.publicName ||
                                             theme.name ||
                                             "Collection"}

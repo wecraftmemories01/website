@@ -8,6 +8,8 @@ import OrderConfirmationView, {
 } from "./OrderConfirmationView";
 
 export default function GuestOrderSuccessClient({ token }: { token: string }) {
+    const [tracking,setTracking]=useState('');
+    useEffect(()=>{try{const t=JSON.parse(sessionStorage.getItem('wcm_guest_tracking')||'null');if(t?.confirmation===token&&typeof t.tracking==='string')setTracking(t.tracking);}catch{}},[token]);
     const [order, setOrder] = useState<ConfirmationOrder | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -57,5 +59,5 @@ export default function GuestOrderSuccessClient({ token }: { token: string }) {
     if (loading) return <OrderConfirmationState loading guest />;
     if (!order)
         return <OrderConfirmationState message={error || undefined} guest />;
-    return <OrderConfirmationView order={order} guest />;
+    return <>{tracking&&<section className="site-card p-4 mb-4 space-y-2"><p className="font-semibold text-[#065975]">Keep your private tracking link</p><p className="text-sm">Save this link to check future order updates. Anyone with the link can view the order status.</p><a className="site-button-primary" href={`/track-order#${tracking}`}>Track your order</a><button type="button" className="ml-3 underline text-sm" onClick={()=>{void navigator.clipboard.writeText(`${location.origin}/track-order#${tracking}`).catch(()=>{});}}>Copy tracking link</button></section>}<OrderConfirmationView order={order} guest /></>;
 }

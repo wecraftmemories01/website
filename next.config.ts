@@ -65,6 +65,11 @@ for (const envUrl of [
 }
 
 const nextConfig: NextConfig = {
+    async redirects() {
+        const site = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://wecraftmemories.com");
+        if (site.hostname !== "wecraftmemories.com") return [];
+        return [{ source: "/:path*", has: [{ type: "host", value: "www\\.wecraftmemories\\.com" }], destination: "https://wecraftmemories.com/:path*", permanent: true }];
+    },
     images: {
         remotePatterns,
         // Needed for the Next image optimizer to fetch localhost API images in dev.

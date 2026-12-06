@@ -1,4 +1,5 @@
 "use client";
+import {trackStep,closeCartHelp} from "@/lib/storefront";
 
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import Image from "next/image";
@@ -58,6 +59,7 @@ export default function CheckoutPanel({
     const isFirstCartLoadRef = useRef(true);
     const couponRequestRef = useRef(0);
 
+    useEffect(()=>{trackStep("begin_checkout");},[]);
     const [checkingAuth, setCheckingAuth] = useState(true);
 
     const [addresses, setAddresses] = useState<Address[]>([]);
@@ -1016,6 +1018,8 @@ export default function CheckoutPanel({
                             body?.ack === "success" ||
                             body?.status === "success"
                         ) {
+                            void closeCartHelp();
+                            trackStep("purchase", {transaction_id:String(body?.orderId||body?._id||payloadWithOrder.orderId||razorpayOrder.id||''),currency:"INR",value:Number(razorpayOrder.amount||0)/100,items:cart.map(i=>({item_id:i.id,quantity:i.qty,price:i.price}))});
                             // Prefer explicit numeric orderNumber field, otherwise try numeric orderId.
                             const numericOrderNumber =
                                 body?.orderNumber ??
@@ -1139,6 +1143,7 @@ export default function CheckoutPanel({
         console.info("Razorpay checkout options:", options);
 
         const rzpInstance = new rp(options);
+        trackStep("payment_attempt");
         rzpInstance.open();
     }
 
@@ -1622,6 +1627,7 @@ export default function CheckoutPanel({
                     }
                 }
 
+                if(json?.isFreeOrder){void closeCartHelp();trackStep("purchase",{transaction_id:String(json.orderId||""),currency:"INR",value:0});}
                 const subtotalLocal = subtotal;
                 const deliveryChargeVal = Number(currentDeliveryCharge || 0);
                 const totalLocal =
@@ -1846,25 +1852,27 @@ export default function CheckoutPanel({
     }
 
     return (
-        <div className="min-h-screen font-sans pb-24 md:pb-12">
-            <div className="w-full max-w-[1520px] mx-auto">
-                <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6">
+        <div className="boutique-checkout wcm-checkout font-sans">
+            <div className="wcm-checkout-wrap">
+                <header className="wcm-checkout-heading">
                     <div>
+                        <nav aria-label="Checkout progress" className="boutique-checkout-steps"><Link href="/cart">Shopping bag</Link><span aria-hidden="true">›</span><strong aria-current="step">Checkout</strong><span aria-hidden="true">›</span><span>Confirmation</span></nav>
                         <h1 className="site-section-title">Checkout</h1>
                         <p className="text-sm text-slate-500 mt-1">
-                            A few quick details, then your handmade gifts are on
-                            their way
+                            Delivery and payment details for your handmade gifts.
                         </p>
                     </div>
+                <div className="wcm-checkout-safe"><span className="wcm-checkout-safe-dot"/> Secure checkout</div>
                 </header>
 
-                <main className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-6 items-start">
+                <main className="wcm-checkout-layout">
                     {/* Left panel: addresses + billing checkbox (cart removed from here) */}
-                    <section className="site-card p-4 sm:p-6 space-y-6">
+                    <div className="wcm-checkout-main">
+                    <section className="wcm-checkout-form">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                             <div>
                                 <h2 className="text-lg font-semibold">
-                                    Delivery address
+                                    <span className="wcm-checkout-step">1</span> Delivery address
                                 </h2>
                                 <p className="text-sm text-slate-500">
                                     Select where you'd like us to deliver
@@ -1873,11 +1881,7 @@ export default function CheckoutPanel({
                             <div className="flex gap-2">
                                 <button
                                     onClick={openAdd}
-                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl 
-                                        bg-linear-to-r from-[#065975] to-[#19839a] 
-                                        text-white text-sm font-medium
-                                        shadow-md hover:shadow-lg hover:brightness-105
-                                        transition-all duration-200 active:scale-[0.97]"
+                                    className="site-button-outline inline-flex items-center gap-2 px-4 text-sm"
                                 >
                                     <Plus className="w-4 h-4" />
                                     Add address
@@ -1885,7 +1889,7 @@ export default function CheckoutPanel({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-1 gap-3">
+                        <div className="wcm-checkout-address-grid">
                             {loadingAddresses && addresses.length === 0 && (
                                 <div className="col-span-full text-center text-slate-500 p-6 border rounded-lg">
                                     Loading addresses…
@@ -1908,7 +1912,7 @@ export default function CheckoutPanel({
                                 return (
                                     <label
                                         key={String(a.id)}
-                                        className={`relative flex flex-col gap-4 p-5 rounded-2xl border transition-all duration-200 cursor-pointer
+                                        className={`wcm-checkout-address relative flex flex-col gap-3 p-4 rounded-xl border transition-all duration-200 cursor-pointer
                                             ${
                                                 selectedAddressId === a.id
                                                     ? "border-[#065975] bg-[#f9fbf8] shadow-md"
@@ -2094,31 +2098,123 @@ export default function CheckoutPanel({
                             )}
                         </div>
 
-                        <hr className="my-6 border-slate-100" />
+                        
 
                         {/* removed cart from left panel per your request */}
                     </section>
 
+                    <section className="wcm-checkout-review" aria-label="Items in your bag">
+                        {/* --- Your cart section --- */}
+                        <details className="wcm-checkout-items" open>
+                            <summary><span>Your bag</span><span>Review items <span aria-hidden="true">⌄</span></span></summary>
+
+                            {/* grid with 2 items per row */}
+                            <div className="wcm-checkout-item-list">
+                                {cart.map((it) => (
+                                    <div
+                                        key={it.id}
+                                        className="wcm-checkout-item"
+                                    >
+                                        {/* Image */}
+                                        <div className="wcm-checkout-item-image">
+                                            <Image
+                                                src={safeImg(it.img)}
+                                                alt={it.title}
+                                                fill
+                                                className="object-cover" sizes="64px"
+                                            />
+                                        </div>
+
+                                        {/* Content */}
+                                        <div className="flex flex-col flex-1 min-w-0 justify-between">
+                                            <div>
+                                                <div className="font-semibold text-slate-800 leading-snug">
+                                                    {it.title}
+                                                    {it.type === "HAMPER" && (
+                                                        <span className="ml-2 rounded bg-teal-50 text-teal-800 text-xs px-2 py-1">
+                                                            Gift hamper
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div className="text-sm text-slate-500 mt-1">
+                                                    {formatINR(it.price)} each
+                                                </div>
+                                                {it.type === "HAMPER" && it.giftMessages?.some(Boolean) && (
+                                                    <div className="mt-2 space-y-1 rounded-lg bg-teal-50/70 px-2.5 py-2 text-xs text-teal-900">
+                                                        {it.giftMessages.map((message, index) => message && (
+                                                            <p key={index} className="break-words whitespace-pre-wrap">
+                                                                <strong>{it.qty > 1 ? `Hamper ${index + 1}: ` : "Gift message: "}</strong>{message}
+                                                            </p>
+                                                        ))}
+                                                        <Link href="/cart" className="inline-block font-semibold underline">Edit gift messages</Link>
+                                                    </div>
+                                                )}
+                                                {it.type === "HAMPER" && !it.giftMessages?.some(Boolean) && (
+                                                    <Link href="/cart" className="mt-2 inline-block text-xs font-semibold text-[#065975] underline">Add a gift message</Link>
+                                                )}
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                                                <div className="text-sm text-slate-600">
+                                                    Qty{" "}
+                                                    <span className="font-semibold">
+                                                        {it.qty}
+                                                    </span>
+                                                </div>
+
+                                                <div className="text-base font-bold text-[#065975]">
+                                                    {formatINR(
+                                                        it.price * it.qty,
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+
+                                {cart.length === 0 && (
+                                    <div className="col-span-full text-center py-8 border rounded-xl">
+                                        <p className="text-slate-500 mb-3">
+                                            Your cart is empty
+                                        </p>
+                                        <button
+                                            onClick={() =>
+                                                router.push("/products")
+                                            }
+                                            className="px-4 py-2 bg-[#065975] text-white rounded-lg text-sm hover:brightness-95 transition"
+                                        >
+                                            Continue shopping
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </details>
+                    </section>
+                    </div>
+
                     {/* Right panel / summary */}
-                    <aside className="site-card p-4 sm:p-6 xl:sticky xl:top-28">
-                        <div className="flex items-center justify-between">
+                    <aside className="wcm-checkout-summary">
+                        <div className="wcm-checkout-summary-heading">
                             <h2 className="text-lg font-semibold">
                                 Order summary
                             </h2>
                             <span className="text-sm text-slate-500">
-                                {cart.length} item{cart.length !== 1 ? "s" : ""}
+                                {cart.reduce((n,it)=>n+it.qty,0)} items
                             </span>
                         </div>
 
                         <p className="text-sm text-slate-500 mt-1">
-                            Secure payment — we never store your card details
+                            Review final charges before payment.
                         </p>
+
+
 
                         {/* Always-visible discount area; manual codes work even if
                             the suggestions endpoint has no active promotions. */}
-                        <div className="mt-5 rounded-2xl border border-[#bde5ea] bg-[#f1fafb] p-4 sm:p-5">
+                        <div className="wcm-checkout-coupon">
                             <div className="flex items-start gap-3">
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#d4f1f3] text-[#065975]">
+                                <span className="wcm-checkout-coupon-icon">
                                     <TicketPercent
                                         aria-hidden="true"
                                         className="h-5 w-5"
@@ -2126,11 +2222,10 @@ export default function CheckoutPanel({
                                 </span>
                                 <div>
                                     <h3 className="font-bold text-[#065975]">
-                                        Offers & discount codes
+                                        Have a coupon?
                                     </h3>
                                     <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                                        Have a coupon? Enter it here to check
-                                        your savings.
+                                        Enter your code to check your savings.
                                     </p>
                                 </div>
                             </div>
@@ -2325,7 +2420,7 @@ export default function CheckoutPanel({
                             </div>
                         </div>
 
-                        <div className="mt-4 space-y-3 text-sm">
+                        <div className="wcm-checkout-totals">
                             <div className="flex justify-between gap-3">
                                 <div>Subtotal</div>
                                 <div>{formatINR(subtotal)}</div>
@@ -2376,7 +2471,7 @@ export default function CheckoutPanel({
                                 )}
                             </div>
 
-                            <div className="border-t pt-3 mt-3 flex justify-between items-center">
+                            <div className="wcm-checkout-total">
                                 <div className="text-lg font-extrabold">
                                     Total
                                 </div>
@@ -2395,10 +2490,10 @@ export default function CheckoutPanel({
                         {/* Payment radio block REMOVED per your request */}
 
                         {/* Desktop place order button */}
-                        <div className="mt-6 hidden md:flex gap-3">
+                        <div className="wcm-checkout-pay">
                             <button
                                 onClick={placeOrder}
-                                className={`flex-1 py-3 rounded-xl font-semibold shadow transition-transform duration-150 active:scale-[0.98] ${creating || !hasAddress ? "opacity-60 cursor-not-allowed bg-gray-200 text-gray-500" : "bg-linear-to-r from-[#065975] via-[#117b94] to-[#19839a] text-white hover:brightness-95"}`}
+                                className="site-button-primary wcm-checkout-pay-button"
                                 disabled={
                                     creating ||
                                     paymentInProgress ||
@@ -2422,7 +2517,8 @@ export default function CheckoutPanel({
                             </button>
                         </div>
 
-                        <p className="text-xs text-slate-400 mt-3">
+                        <p className="wcm-checkout-payment-note">Continue to secure online payment after placing your order.</p>
+                        <p className="wcm-checkout-terms">
                             By placing your order you agree to our{" "}
                             <Link
                                 href="/terms"
@@ -2450,132 +2546,8 @@ export default function CheckoutPanel({
                                 ordering.
                             </p>
                         )}
-                        {/* --- Your cart section --- */}
-                        <div className="mt-6">
-                            <h3 className="text-md font-medium mb-3">
-                                Your cart
-                            </h3>
-
-                            {/* grid with 2 items per row */}
-                            <div className="flex flex-col gap-4">
-                                {cart.map((it) => (
-                                    <div
-                                        key={it.id}
-                                        className="flex gap-4 p-4 rounded-2xl border border-slate-200 bg-white hover:shadow-md transition-all"
-                                    >
-                                        {/* Image */}
-                                        <div className="relative w-24 h-24 shrink-0 rounded-xl overflow-hidden bg-slate-100">
-                                            <Image
-                                                src={safeImg(it.img)}
-                                                alt={it.title}
-                                                fill
-                                                className="object-cover"
-                                            />
-                                        </div>
-
-                                        {/* Content */}
-                                        <div className="flex flex-col flex-1 justify-between">
-                                            <div>
-                                                <div className="font-semibold text-slate-800 leading-snug">
-                                                    {it.title}
-                                                    {it.type === "HAMPER" && (
-                                                        <span className="ml-2 rounded bg-teal-50 text-teal-800 text-xs px-2 py-1">
-                                                            Gift hamper
-                                                        </span>
-                                                    )}
-                                                </div>
-
-                                                <div className="text-sm text-slate-500 mt-1">
-                                                    {formatINR(it.price)} each
-                                                </div>
-                                                {it.type === "HAMPER" && it.giftMessages?.some(Boolean) && (
-                                                    <div className="mt-2 space-y-1 rounded-lg bg-teal-50/70 px-2.5 py-2 text-xs text-teal-900">
-                                                        {it.giftMessages.map((message, index) => message && (
-                                                            <p key={index} className="break-words whitespace-pre-wrap">
-                                                                <strong>{it.qty > 1 ? `Hamper ${index + 1}: ` : "Gift message: "}</strong>{message}
-                                                            </p>
-                                                        ))}
-                                                        <Link href="/cart" className="inline-block font-semibold underline">Edit gift messages</Link>
-                                                    </div>
-                                                )}
-                                                {it.type === "HAMPER" && !it.giftMessages?.some(Boolean) && (
-                                                    <Link href="/cart" className="mt-2 inline-block text-xs font-semibold text-[#065975] underline">Add a gift message</Link>
-                                                )}
-                                            </div>
-
-                                            <div className="flex items-center justify-between mt-3">
-                                                <div className="text-sm text-slate-600">
-                                                    Qty{" "}
-                                                    <span className="font-semibold">
-                                                        {it.qty}
-                                                    </span>
-                                                </div>
-
-                                                <div className="text-base font-bold text-[#065975]">
-                                                    {formatINR(
-                                                        it.price * it.qty,
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-
-                                {cart.length === 0 && (
-                                    <div className="col-span-full text-center py-8 border rounded-xl">
-                                        <p className="text-slate-500 mb-3">
-                                            Your cart is empty
-                                        </p>
-                                        <button
-                                            onClick={() =>
-                                                router.push("/products")
-                                            }
-                                            className="px-4 py-2 bg-[#065975] text-white rounded-lg text-sm hover:brightness-95 transition"
-                                        >
-                                            Continue shopping
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
                     </aside>
                 </main>
-
-                {/* MOBILE FIXED BOTTOM BAR */}
-                <div className="fixed left-0 right-0 bottom-0 z-50 md:hidden bg-white/95 backdrop-blur border-t px-4 py-3 shadow-2xl">
-                    <div className="w-full max-w-[1520px] mx-auto flex items-center gap-3">
-                        <div className="flex-1">
-                            <div className="text-sm text-slate-500">Total</div>
-                            <div className="text-lg font-extrabold">
-                                {isDeliveryReady ? formatINR(total) : "Calculating…"}
-                            </div>
-                        </div>
-                        <button
-                            onClick={placeOrder}
-                            className={`ml-2 inline-flex items-center gap-2 px-4 py-3 rounded-lg font-semibold shadow ${creating ? "opacity-60 cursor-not-allowed bg-gray-200 text-slate-500" : "bg-[#065975] text-white"}`}
-                            disabled={
-                                creating ||
-                                paymentInProgress ||
-                                cart.length === 0 ||
-                                cart.some((it) => it.available === false) ||
-                                !hasAddress ||
-                                !isDeliveryReady
-                            }
-                            aria-disabled={
-                                creating ||
-                                paymentInProgress ||
-                                cart.length === 0 ||
-                                cart.some((it) => it.available === false) ||
-                                !hasAddress ||
-                                !isDeliveryReady
-                            }
-                        >
-                            {creating
-                                ? "Placing…"
-                                : !isDeliveryReady ? "Calculating delivery…" : `Place order • ${formatINR(total)}`}
-                        </button>
-                    </div>
-                </div>
 
                 <AddressModal
                     show={showModal}

@@ -7,17 +7,19 @@ import {
     ArrowRight,
     PanelLeftClose,
     PanelLeftOpen,
-    Heart,
-    Search,
+    ChevronRight,
+    Check,
+    LayoutGrid,
     SearchX,
     SlidersHorizontal,
-    Sparkles,
     X,
 } from "lucide-react";
+import Link from "next/link";
 import ProductGrid from "./ProductGrid";
 import Pagination from "./ui/Pagination";
 import SidebarFilters from "./SidebarFilters";
 import type { Product } from "../types/product";
+import { hasValidSellPrice } from "@/lib/productPricing";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:3000/v1";
 type FilterOption = {
@@ -70,14 +72,15 @@ const parseMoney = (value: string | null): number | "" =>
         ? Number(value)
         : "";
 
-export default function ProductsClient() {
+export default function ProductsClient({initial}: {initial?: {productData: Product[]; totalRecords: number}} = {}) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const paramsString = searchParams.toString();
     const topRef = useRef<HTMLElement>(null);
     const drawerRef = useRef<HTMLDivElement>(null);
     const reduceMotion = useReducedMotion();
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
+    const requestedPage = Number(searchParams.get("page") || 1);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 100000 ? requestedPage : 1;
     const perPage = [16, 32, 64].includes(Number(searchParams.get("limit")))
         ? Number(searchParams.get("limit"))
         : 16;
@@ -99,15 +102,16 @@ export default function ProductsClient() {
         parseMoney(searchParams.get("max")),
     );
     const [filtersOpen, setFiltersOpen] = useState(true);
+    const filterTriggerRef = useRef<HTMLButtonElement>(null);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [sortBy, setSortBy] = useState("latest");
-    const [filterResult, setFilterResult] = useState<FilterResult | null>(null);
-    const [filtersLoading, setFiltersLoading] = useState(true);
-    const [products, setProducts] = useState<Product[]>([]);
-    const [productsLoading, setProductsLoading] = useState(true);
-    const [totalRecords, setTotalRecords] = useState(0);
+    const [filterResult, setFilterResult] = useState<FilterResult | null>(initial ? {key: Array(10).fill("").join("|"), data: {}, ids: [], filtered: false} : null);
+    const [filtersLoading, setFiltersLoading] = useState(!initial);
+    const [products, setProducts] = useState<Product[]>(initial?.productData ?? []);
+    const [productsLoading, setProductsLoading] = useState(!initial);
+    const [totalRecords, setTotalRecords] = useState(initial?.totalRecords ?? 0);
     const [error, setError] = useState<string | null>(null);
-    const [loadedOnce, setLoadedOnce] = useState(false);
+    const [loadedOnce, setLoadedOnce] = useState(Boolean(initial));
 
     const updateUrl = useCallback(
         (updates: Record<string, string | null>, replace = false) => {
@@ -203,7 +207,7 @@ export default function ProductsClient() {
         if (inStockOnly) params.set("inStockOnly", "true");
         if (urlMin) params.set("priceFrom", urlMin);
         if (urlMax) params.set("priceTo", urlMax);
-        setFiltersLoading(true);
+        if (!initial) setFiltersLoading(true);
         setError(null);
         (async () => {
             try {
@@ -244,6 +248,7 @@ export default function ProductsClient() {
     const readyFilters = filterResult?.key === filterKey ? filterResult : null;
     useEffect(() => {
         if (!readyFilters) return;
+        if (initial && !readyFilters.filtered) return;
         const controller = new AbortController();
         if (readyFilters.filtered && !readyFilters.ids.length) {
             setProducts([]);
@@ -257,7 +262,7 @@ export default function ProductsClient() {
             page: String(page),
             limit: String(perPage),
         });
-        if (readyFilters.ids.length)
+        if (readyFilters.filtered && readyFilters.ids.length)
             params.set("ids", readyFilters.ids.join(","));
         (async () => {
             try {
@@ -299,7 +304,7 @@ export default function ProductsClient() {
             }
         })();
         return () => controller.abort();
-    }, [readyFilters, page, perPage]);
+    }, [readyFilters, page, perPage, initial]);
 
     const totalPages = Math.ceil(totalRecords / perPage);
     const selectedFilterCount =
@@ -315,7 +320,7 @@ export default function ProductsClient() {
         Number(Boolean(q));
     const visibleProducts = useMemo(() => {
         const available = inStockOnly
-            ? products.filter((p) => Number(p.sellStockQuantity) > 0)
+            ? products.filter((p) => p.isAvailableForSale !== false && Number(p.sellStockQuantity) > 0)
             : products;
         if (sortBy === "latest") return available;
         const price = (p: Product) =>
@@ -324,9 +329,13 @@ export default function ProductsClient() {
                     p.latestSalePrice?.actualPrice ??
                     0,
             );
-        return [...available].sort((a, b) =>
-            sortBy === "price-low" ? price(a) - price(b) : price(b) - price(a),
-        );
+        return [...available].sort((a,b) => {
+            const aValid = hasValidSellPrice(a.latestSalePrice);
+            const bValid = hasValidSellPrice(b.latestSalePrice);
+            if (aValid !== bValid) return aValid ? -1 : 1;
+            if (!aValid) return 0;
+            return sortBy === "price-low" ? price(a)-price(b) : price(b)-price(a);
+        });
     }, [products, sortBy, inStockOnly]);
     const options: FilterResponse =
         readyFilters?.data ?? filterResult?.data ?? {};
@@ -406,6 +415,7 @@ export default function ProductsClient() {
             style.overflow = old.overflow;
             window.scrollTo(0, scrollY);
             document.removeEventListener("keydown", keydown);
+            filterTriggerRef.current?.focus({ preventScroll: true });
         };
     }, [drawerOpen]);
     useEffect(() => {
@@ -419,175 +429,43 @@ export default function ProductsClient() {
     }, [drawerOpen]);
 
     const showLoading =
-        filtersLoading || productsLoading || (!readyFilters && !error);
+        !error && (filtersLoading || productsLoading || !readyFilters);
+    const categoryShortcuts = filterProps.categoryOptions.filter(o => o.count !== 0 || selectedCategories.includes(o.id)).slice(0, 9);
+    const countLabel = error ? "Collection unavailable" : showLoading ? "Updating collection…" : totalRecords === 0 ? "No gifts found" : `${totalRecords.toLocaleString("en-IN")} ${totalRecords === 1 ? "gift" : "gifts"}`;
     return (
-        <div className="w-full min-w-0 pb-8">
-            <section
-                className="relative mb-5 overflow-hidden rounded-[26px] border border-[#d4eef2] bg-[linear-gradient(115deg,#e5f8fb_0%,#fff9ef_58%,#ffe9e8_100%)] p-5 sm:p-8 lg:p-10"
-                aria-label="Shop introduction"
-            >
-                <div
-                    className="pointer-events-none absolute -right-14 -top-24 h-60 w-60 rounded-full border-[40px] border-white/30 sm:h-80 sm:w-80"
-                    aria-hidden="true"
-                />
-                <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-                    <div>
-                        <p className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.17em] text-[#527683]">
-                            <Sparkles size={15} /> Made with love, picked for
-                            you
-                        </p>
-                        <h1 className="mt-3 max-w-3xl text-[clamp(2rem,3.3vw,3.55rem)] font-extrabold leading-[1.07] tracking-[-.052em] text-[#065975]">
-                            Find something{" "}
-                            <span className="text-[#d04453]">wonderful.</span>
-                        </h1>
-                        <p className="mt-4 max-w-xl text-sm leading-7 text-[#617b85] sm:text-base">
-                            Thoughtful handmade creations, little keepsakes and
-                            gifts worth remembering.
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#1c5d72]">
-                        <span className="inline-flex items-center gap-2 rounded-full bg-white/75 px-4 py-2.5">
-                            <Heart size={15} /> Handmade charm
-                        </span>
-                        <span className="inline-flex items-center gap-2 rounded-full bg-white/75 px-4 py-2.5">
-                            <Sparkles size={15} /> Curated with care
-                        </span>
-                    </div>
+        <div className="wcm-catalog">
+            <nav className="wcm-catalog-crumb" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={13}/><span aria-current="page">Shop all</span></nav>
+            <section className="wcm-catalog-intro" aria-labelledby="catalog-title">
+                <div className="wcm-catalog-intro-copy">
+                    <span className="boutique-kicker">THE HANDMADE COLLECTION</span>
+                    <h1 id="catalog-title">{q ? `Results for “${q}”` : "Little things to love."}</h1>
+                    <p>{q ? "Find the perfect match in our handmade collection." : "Thoughtful gifts, colourful crochet and little joys for every day."}</p>
+                </div>
+                <div className="wcm-catalog-budget" aria-label="Shop by budget">
+                    <span>Find your perfect gift</span>
+                    <div>{[199,499,999].map(price => <button type="button" key={price} aria-pressed={!urlMin && urlMax === String(price)} onClick={() => updateUrl({min:null,max:!urlMin && urlMax===String(price)?null:String(price)})}>Under ₹{price}</button>)}</div>
                 </div>
             </section>
-
-            <section
-                ref={topRef}
-                className="scroll-mt-28"
-                aria-label="Browse handmade products"
-            >
-                <div className="mb-5 rounded-[22px] border border-[#dfedf0] bg-white p-3 shadow-[0_8px_25px_rgba(34,70,45,.04)] sm:p-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="relative min-w-[180px] flex-1 sm:max-w-md">
-                            <Search
-                                size={17}
-                                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6f919b]"
-                            />
-                            <input
-                                type="search"
-                                aria-label="Search all products"
-                                value={qInput}
-                                onChange={(e) => setQInput(e.target.value)}
-                                placeholder="Search gifts, crochet, collections…"
-                                className="site-field !min-h-11 w-full !pl-10 text-sm"
-                            />
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => setFiltersOpen((open) => !open)}
-                            aria-expanded={filtersOpen}
-                            aria-controls="desktop-product-filters"
-                            className={`hidden min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors lg:inline-flex ${filtersOpen ? "border-[#065975] bg-[#e6f7f9] text-[#065975]" : "border-[#d4e9ed] text-[#235f75] hover:bg-[#eff9fa]"}`}
-                        >
-                            {filtersOpen ? (
-                                <PanelLeftClose size={17} />
-                            ) : (
-                                <PanelLeftOpen size={17} />
-                            )}
-                            Filters
-                            {selectedFilterCount > 0 && (
-                                <span className="grid min-w-5 place-items-center rounded-full bg-[#065975] px-1 text-xs text-white">
-                                    {selectedFilterCount}
-                                </span>
-                            )}
-                            <span className="text-xs font-medium opacity-75">
-                                {filtersOpen ? "Hide" : "Show"}
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setDrawerOpen(true)}
-                            aria-expanded={drawerOpen}
-                            aria-controls="mobile-product-filters"
-                            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold transition-colors lg:hidden ${selectedFilterCount ? "border-[#065975] bg-[#e6f7f9] text-[#065975]" : "border-[#d4e9ed] text-[#235f75] hover:bg-[#eff9fa]"}`}
-                        >
-                            <SlidersHorizontal size={17} /> Filters
-                            {selectedFilterCount > 0 && (
-                                <span className="grid min-w-5 place-items-center rounded-full bg-[#065975] px-1 text-xs text-white">
-                                    {selectedFilterCount}
-                                </span>
-                            )}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={clearAll}
-                            disabled={!selectedFilterCount}
-                            aria-label="Clear all product filters"
-                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#eadbd6] bg-white px-3.5 text-xs font-bold text-[#9a594b] transition-colors hover:bg-[#fff4ef] disabled:cursor-not-allowed disabled:border-[#e6ece4] disabled:text-[#9ea99e] disabled:hover:bg-white sm:text-sm"
-                        >
-                            <X size={16} /> Clear filters
-                            {selectedFilterCount > 0
-                                ? ` (${selectedFilterCount})`
-                                : ""}
-                        </button>
-                        <label className="flex min-h-11 items-center gap-2 text-xs text-[#607987] sm:text-sm">
-                            <span className="hidden sm:inline">Sort</span>
-                            <select
-                                value={sortBy}
-                                onChange={(e) => setSortBy(e.target.value)}
-                                aria-label="Sort products on this page"
-                                className="site-field !min-h-11 !px-3 text-xs font-semibold text-[#365846] sm:text-sm"
-                            >
-                                <option value="latest">Default order</option>
-                                <option value="price-low">
-                                    Price: low → high (page)
-                                </option>
-                                <option value="price-high">
-                                    Price: high → low (page)
-                                </option>
-                            </select>
-                        </label>
-                        <label className="hidden items-center gap-2 text-sm text-[#607987] md:flex">
-                            Show{" "}
-                            <select
-                                aria-label="Products per page"
-                                value={perPage}
-                                onChange={(e) =>
-                                    updateUrl({ limit: e.target.value })
-                                }
-                                className="site-field !min-h-11 !px-3 text-sm font-semibold"
-                            >
-                                <option value="16">16</option>
-                                <option value="32">32</option>
-                                <option value="64">64</option>
-                            </select>
-                        </label>
+            {categoryShortcuts.length > 0 && <nav className="wcm-catalog-categories" aria-label="Shop by category">
+                <button type="button" aria-pressed={!selectedCategories.length} onClick={()=>updateUrl({category:null})}><LayoutGrid size={16}/> All categories</button>
+                {categoryShortcuts.map(category=><button key={category.id} type="button" aria-pressed={selectedCategories.includes(category.id)} onClick={()=>toggleSelection("category",category.id)}>{category.label}</button>)}
+            </nav>}
+            <section ref={topRef} className="wcm-catalog-results" aria-label="Browse handmade products">
+                <div className="wcm-catalog-toolbar">
+                    <div className="wcm-catalog-toolbar-left">
+                        <button type="button" className="wcm-catalog-filter-button wcm-catalog-desktop-filter" onClick={()=>setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="desktop-product-filters">{filtersOpen?<PanelLeftClose size={17}/>:<PanelLeftOpen size={17}/>} Filters {selectedFilterCount>0&&<span>{selectedFilterCount}</span>}</button>
+                        <button ref={filterTriggerRef} type="button" className="wcm-catalog-filter-button wcm-catalog-mobile-filter" onClick={()=>setDrawerOpen(true)} aria-expanded={drawerOpen} aria-controls="mobile-product-filters"><SlidersHorizontal size={17}/> Filters {selectedFilterCount>0&&<span>{selectedFilterCount}</span>}</button>
+                        <p className="wcm-catalog-count" aria-live="polite">{countLabel}</p>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#edf1eb] pt-3 text-xs sm:text-sm">
-                        <p className="text-[#60766a]">
-                            {showLoading && !loadedOnce ? (
-                                "Finding lovely things…"
-                            ) : totalRecords === 0 ? (
-                                "No gifts found"
-                            ) : (
-                                <>
-                                    <strong className="text-[#164c63]">
-                                        {Math.min(
-                                            (page - 1) * perPage + 1,
-                                            totalRecords,
-                                        )}
-                                        –
-                                        {Math.min(page * perPage, totalRecords)}
-                                    </strong>{" "}
-                                    of{" "}
-                                    <strong className="text-[#164c63]">
-                                        {totalRecords}
-                                    </strong>{" "}
-                                    gifts
-                                </>
-                            )}
-                        </p>
+                    <div className="wcm-catalog-toolbar-right">
+                        <button type="button" className="wcm-catalog-stock-toggle" aria-pressed={inStockOnly} onClick={()=>updateUrl({stock:inStockOnly?null:"1"})}><span>{inStockOnly&&<Check size={12}/>}</span> In stock</button>
+                        <label className="wcm-catalog-sort"><span>Sort by</span><select value={sortBy} onChange={e=>setSortBy(e.target.value)} aria-label="Sort products on this page"><option value="latest">Default order</option><option value="price-low">Price: low to high (page)</option><option value="price-high">Price: high to low (page)</option></select></label>
                     </div>
                 </div>
-
+                {sortBy!=="latest"&&<p className="wcm-catalog-sort-note">Price sorting applies to this page only.</p>}
                 {selectedFilterCount > 0 && (
                     <div
-                        className="mb-5 flex flex-wrap gap-2"
+                        className="wcm-catalog-active"
                         aria-label="Active filters"
                     >
                         {[
@@ -683,14 +561,15 @@ export default function ProductsClient() {
                                 }}
                                 className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#bbe6ed] bg-[#e6f7f9] px-3 text-xs font-semibold text-[#065975]"
                             >
-                                Price range <X size={13} />
+                                {urlMin && urlMax ? `₹${urlMin} – ₹${urlMax}` : urlMin ? `From ₹${urlMin}` : `Under ₹${urlMax}`} <X size={13} />
                             </button>
                         )}
+                        <button type="button" className="wcm-catalog-clear" aria-label="Clear all product filters" onClick={clearAll}>Clear all</button>
                     </div>
                 )}
 
                 <div
-                    className={`grid min-w-0 items-start gap-5 xl:gap-7 ${filtersOpen ? "lg:grid-cols-[276px_minmax(0,1fr)] 2xl:grid-cols-[304px_minmax(0,1fr)]" : "grid-cols-1"}`}
+                    className={`wcm-catalog-layout ${filtersOpen ? "has-sidebar" : ""}`}
                 >
                     {filtersOpen && (
                         <motion.aside
@@ -701,16 +580,11 @@ export default function ProductsClient() {
                             }
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ duration: 0.22 }}
-                            className="hidden min-w-0 rounded-[24px] border border-[#deedef] bg-white p-4 shadow-[0_12px_35px_rgba(32,60,42,.05)] lg:block xl:p-5"
+                            className="wcm-catalog-sidebar"
                         >
-                            <div className="mb-4 flex items-center justify-between border-b border-[#edf2eb] pb-4">
+                            <div className="wcm-catalog-sidebar-head">
                                 <div>
-                                    <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#9c7964]">
-                                        Refine your search
-                                    </p>
-                                    <h2 className="mt-1 text-lg font-extrabold tracking-tight text-[#065975]">
-                                        Filter by
-                                    </h2>
+                                    <h2>Refine your search</h2>
                                 </div>
                                 <button
                                     type="button"
@@ -756,8 +630,8 @@ export default function ProductsClient() {
                                 className="relative min-h-40"
                                 aria-busy={showLoading}
                             >
-                                {showLoading && (
-                                    <div className="absolute inset-0 z-10 grid place-items-start justify-center rounded-[20px] bg-[#fffaf6]/65 pt-20 backdrop-blur-[2px]">
+                                {showLoading && loadedOnce && (
+                                    <div className="wcm-catalog-updating">
                                         <span className="inline-flex items-center gap-2 rounded-full border border-[#d9e8da] bg-white px-5 py-3 text-sm font-semibold text-[#315a43] shadow-md">
                                             <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#065975] border-t-transparent" />{" "}
                                             Updating gifts…
@@ -766,12 +640,12 @@ export default function ProductsClient() {
                                 )}
                                 {!loadedOnce ? (
                                     <div
-                                        className={`grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 ${filtersOpen ? "lg:grid-cols-3 2xl:grid-cols-4" : "lg:grid-cols-4 2xl:grid-cols-5"}`}
+                                        className="wcm-catalog-grid"
                                     >
-                                        {Array.from({ length: 10 }, (_, i) => (
+                                        {Array.from({ length: 8 }, (_, i) => (
                                             <div
                                                 key={i}
-                                                className="aspect-[3/4] animate-pulse rounded-[22px] bg-[#e7eee5]"
+                                                className="wcm-catalog-skeleton"
                                             />
                                         ))}
                                     </div>
@@ -799,28 +673,24 @@ export default function ProductsClient() {
                                 ) : (
                                     <ProductGrid
                                         products={visibleProducts}
-                                        sidebarOpen={filtersOpen}
                                     />
                                 )}
                             </div>
                         )}
-                        {sortBy !== "latest" && (
-                            <p className="mt-4 text-xs text-[#718275]">
-                                Price sorting applies to items on this page, not
-                                the entire catalogue.
-                            </p>
-                        )}
-                        {!showLoading && totalPages > 1 && (
-                            <div className="mt-10 flex justify-center">
+                        {!showLoading && !error && totalRecords > 0 && <div className="wcm-catalog-footer"><span>Showing {Math.min((page-1)*perPage+1,totalRecords)}–{Math.min(page*perPage,totalRecords)} of {totalRecords} gifts</span><label>Per page <select aria-label="Products per page" value={perPage} onChange={e=>updateUrl({limit:e.target.value})}><option value="16">16</option><option value="32">32</option><option value="64">64</option></select></label></div>}
+                        {!showLoading && !error && totalPages > 1 && (
+                            <div className="wcm-catalog-pagination">
                                 <Pagination
                                     page={page}
                                     totalPages={totalPages}
+                                    maxVisible={5}
+                                    pageHref={(next) => { const p = new URLSearchParams(paramsString); if (next === 1) p.delete("page"); else p.set("page", String(next)); return `/products${p.size ? `?${p}` : ""}`; }}
                                     onPageChange={(next) => {
                                         const params = new URLSearchParams(
                                             paramsString,
                                         );
-                                        params.set("page", String(next));
-                                        router.push(`/products?${params}`);
+                                        if (next === 1) params.delete("page"); else params.set("page", String(next));
+                                        router.push(`/products${params.size ? `?${params}` : ""}`, {scroll:false});
                                         topRef.current?.scrollIntoView({
                                             behavior: reduceMotion
                                                 ? "auto"
@@ -858,7 +728,7 @@ export default function ProductsClient() {
                             animate={{ x: 0 }}
                             exit={{ x: "100%" }}
                             transition={{ duration: 0.23 }}
-                            className="absolute inset-y-0 right-0 flex h-[100dvh] w-full max-w-[520px] min-w-0 flex-col overflow-hidden bg-[#fffaf6] shadow-2xl"
+                            className="wcm-catalog-drawer absolute inset-y-0 right-0 flex h-[100dvh] w-full max-w-[440px] min-w-0 flex-col overflow-hidden bg-[#fffaf6] shadow-2xl"
                         >
                             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e0e9df] bg-white px-5 py-4">
                                 <div>
@@ -905,7 +775,7 @@ export default function ProductsClient() {
                                         onClick={() => setDrawerOpen(false)}
                                         className="site-button-primary !min-h-12 flex-[1.5]"
                                     >
-                                        Show {totalRecords} gifts{" "}
+                                        {showLoading ? "View results" : `Show ${totalRecords} gifts`}{" "}
                                         <ArrowRight size={16} />
                                     </button>
                                 </div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Gift, Package } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import HamperMediaImage from "@/components/HamperMediaImage";
 import HamperQuickAddButton from "@/components/HamperQuickAddButton";
 import {
@@ -14,12 +14,12 @@ import {
 } from "@/lib/hampers";
 
 /** Uses the public hamper listing endpoint; no homepage-specific API changes required. */
-export default function HomeHamperGrid() {
-    const [hampers, setHampers] = useState<Hamper[]>([]);
-    const [loading, setLoading] = useState(true);
-    const reduceMotion = useReducedMotion();
+export default function HomeHamperGrid({initialHampers}: {initialHampers?: Hamper[]} = {}) {
+    const [hampers, setHampers] = useState<Hamper[]>(initialHampers ?? []);
+    const [loading, setLoading] = useState(initialHampers === undefined);
 
     useEffect(() => {
+        if (initialHampers !== undefined) return;
         let active = true;
         listHampers(1, 8)
             .then(({ data }) => {
@@ -34,7 +34,7 @@ export default function HomeHamperGrid() {
         return () => {
             active = false;
         };
-    }, []);
+    }, [initialHampers]);
 
     return (
         <section aria-label="Handmade gift hampers">
@@ -72,9 +72,7 @@ export default function HomeHamperGrid() {
                     {hampers.slice(0, 4).map((hamper, index) => (
                         <motion.div
                             key={hamper.hamperId}
-                            initial={
-                                reduceMotion ? false : { opacity: 0, y: 16 }
-                            }
+                            initial={false}
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
                             transition={{

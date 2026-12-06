@@ -406,7 +406,7 @@ export default function OrderDetails({
 
     return (
         <div className="min-w-0 bg-[#fffaf6] text-[#173b4a] pb-10">
-            <main className="mx-auto w-full max-w-[1440px] px-3 sm:px-6 lg:px-8 py-4 sm:py-7 space-y-6 sm:space-y-8">
+            <main className="w-full min-w-0 py-4 sm:py-7 space-y-6 sm:space-y-8">
                 {/* Navigation remains visible without competing with the order summary. */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <button

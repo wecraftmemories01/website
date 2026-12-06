@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
-import { permanentRedirect } from "next/navigation";
+import { cache } from "react";
+import { PublicApiError, cleanDescription } from "@/lib/seo";
+import { notFound, permanentRedirect } from "next/navigation";
 import StallDetailClient from "@/components/stalls/StallDetailClient";
 import { fetchPublicStall, formatStallRange } from "@/lib/stalls";
 import { publicImageUrl } from "@/lib/publicImageUrl";
+
+export const dynamic = "force-dynamic";
+const getStall = cache(async (id: string) => { try { return await fetchPublicStall(id); } catch(error) { if(error instanceof PublicApiError && error.status === 404) notFound(); throw error; } });
 
 /** Kept as [stallId] so existing Next routes continue to work. It now accepts slugs. */
 type RouteProps = {
@@ -17,20 +22,11 @@ export async function generateMetadata({
     params,
 }: RouteProps): Promise<Metadata> {
     const { stallId } = await params;
-    let stall;
-    try {
-        stall = await fetchPublicStall(stallId);
-    } catch {
-        return {
-            title: "Stall Details | We Craft Memories",
-            robots: { index: false, follow: true },
-        };
-    }
-
+    const stall = await getStall(stallId);
     const slug = stall.slug || stallId;
     const canonicalUrl = `${SITE_ORIGIN}/stalls/${encodeURIComponent(slug)}`;
     const title = `${stall.name} | Visit We Craft Memories`;
-    const description = [
+    const description = cleanDescription(stall.description) || [
         `Visit We Craft Memories at ${stall.name}`,
         stall.locationName || stall.address,
         formatStallRange(stall),
@@ -67,30 +63,14 @@ export default async function StallDetailPage({
     searchParams,
 }: RouteProps) {
     const { stallId } = await params;
-    // Old /stalls/<Mongo ID> links remain valid, but resolve permanently to a
-    // human-readable URL to consolidate analytics and search ranking signals.
-    if (/^[a-f0-9]{24}$/i.test(stallId)) {
-        let canonicalSlug: string | null = null;
-        try {
-            const stall = await fetchPublicStall(stallId);
-            canonicalSlug = stall.slug;
-        } catch {
-            // Keep the existing retry UI if the API is temporarily unavailable.
+    const stall = await getStall(stallId);
+    if (stall.slug && stall.slug !== stallId) {
+        const query = new URLSearchParams();
+        for (const [key, value] of Object.entries((await searchParams) || {})) {
+            if (Array.isArray(value)) value.forEach(item => query.append(key, item));
+            else if (typeof value === "string") query.append(key, value);
         }
-        if (canonicalSlug && canonicalSlug !== stallId) {
-            // Keep campaign attribution on old links that used ?utm_source=... etc.
-            const incoming = (await searchParams) || {};
-            const query = new URLSearchParams();
-            for (const [key, value] of Object.entries(incoming)) {
-                if (Array.isArray(value))
-                    value.forEach((item) => query.append(key, item));
-                else if (typeof value === "string") query.append(key, value);
-            }
-            const suffix = query.toString();
-            permanentRedirect(
-                `/stalls/${encodeURIComponent(canonicalSlug)}${suffix ? `?${suffix}` : ""}`,
-            );
-        }
+        permanentRedirect(`/stalls/${encodeURIComponent(stall.slug)}${query.size ? `?${query}` : ""}`);
     }
-    return <StallDetailClient stallId={stallId} />;
+    return <StallDetailClient key={stallId} stallId={stallId} initial={stall} />;
 }

@@ -26,13 +26,14 @@ import StallShowcaseGallery from "./StallShowcaseGallery";
 import StallProductImage from "./StallProductImage";
 import ShareMenu from "@/components/ui/ShareMenu";
 
-export default function StallDetailClient({ stallId }: { stallId: string }) {
-    const [stall, setStall] = useState<PublicStall | null>(null);
-    const [loading, setLoading] = useState(true);
+export default function StallDetailClient({ stallId, initial }: { stallId: string; initial: PublicStall }) {
+    const [stall, setStall] = useState<PublicStall | null>(initial);
+    const [loading, setLoading] = useState(false);
     const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
 
     useEffect(() => {
+        if (retry === 0) return;
         const controller = new AbortController();
         fetchPublicStall(stallId, controller.signal)
             .then((data) => {

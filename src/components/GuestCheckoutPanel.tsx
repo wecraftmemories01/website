@@ -1,4 +1,5 @@
 "use client";
+import {trackStep,closeCartHelp} from "@/lib/storefront";
 
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import Image from "next/image";
@@ -58,6 +59,7 @@ export default function CheckoutPanel({
     const deliveryPincodeTimeoutRef = useRef<any>(null);
     const billingPincodeTimeoutRef = useRef<any>(null);
 
+    useEffect(()=>{trackStep("begin_checkout");},[]);
     const [checkingAuth, setCheckingAuth] = useState(true);
 
     const [addresses, setAddresses] = useState<Address[]>([]);
@@ -624,6 +626,9 @@ export default function CheckoutPanel({
                                 `orderId=${encodeURIComponent(String(objectOrderId))}`,
                             );
 
+                        void closeCartHelp();
+                            trackStep("purchase", {transaction_id:String(body?.orderId||orderId||razorpayOrder.id||''),currency:"INR",value:Number(razorpayOrder.amount||0)/100,items:cart.map(i=>({item_id:i.id,quantity:i.qty,price:i.price}))});
+                        if(typeof body?.trackingToken==='string'){try{sessionStorage.setItem('wcm_guest_tracking',JSON.stringify({confirmation:body?.guestToken||body?.token,tracking:body.trackingToken}));}catch{}}
                         const guestToken = body?.guestToken || body?.token;
 
                         if (guestToken) {
@@ -721,6 +726,7 @@ export default function CheckoutPanel({
         console.info("Razorpay checkout options:", options);
 
         const rzpInstance = new rp(options);
+        trackStep("payment_attempt");
         rzpInstance.open();
     }
 
@@ -1185,6 +1191,8 @@ export default function CheckoutPanel({
                 // Guest order details require the private confirmation token.
                 // Include it when returned by the API, just as in the Razorpay flow.
                 const confirmationToken = json?.guestToken ?? json?.token ?? json?.data?.guestToken ?? json?.data?.token;
+                if(json?.isFreeOrder){void closeCartHelp();trackStep('purchase',{transaction_id:String(json.orderId||''),currency:'INR',value:0});}
+                if(confirmationToken&&typeof json?.trackingToken==='string'){try{sessionStorage.setItem('wcm_guest_tracking',JSON.stringify({confirmation:confirmationToken,tracking:json.trackingToken}));}catch{}}
                 router.replace(confirmationToken
                     ? `/guest-order-success?token=${encodeURIComponent(String(confirmationToken))}`
                     : `/guest-order-success`);
@@ -1292,7 +1300,7 @@ export default function CheckoutPanel({
 
         if (!entry) return null;
         if (entry.checking) return null;
-        if (typeof entry.value === "number") return entry.value;
+        if (typeof entry.value === "number" && Number.isFinite(entry.value) && entry.value >= 0) return entry.value;
 
         return null;
     }, [selectedPincode, deliveryMap]);
@@ -1418,29 +1426,33 @@ export default function CheckoutPanel({
     }
 
     return (
-        <div className="min-h-screen font-sans pb-24 md:pb-12">
-            <div className="w-full max-w-[1520px] mx-auto">
-                <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6">
+        <div className="boutique-checkout wcm-checkout font-sans">
+            <div className="wcm-checkout-wrap">
+                <header className="wcm-checkout-heading">
                     <div>
-                        <h1 className="site-section-title">Checkout</h1>
+                        <nav aria-label="Checkout progress" className="boutique-checkout-steps"><Link href="/cart">Shopping bag</Link><span aria-hidden="true">›</span><strong aria-current="step">Checkout</strong><span aria-hidden="true">›</span><span>Confirmation</span></nav>
+                        <h1 className="site-section-title">Guest checkout</h1>
                         <p className="text-sm text-slate-500 mt-1">
-                            A few quick details, then your handmade gifts are on
-                            their way
+                            Delivery and payment details for your handmade gifts.
                         </p>
                     </div>
+                <div className="wcm-checkout-safe"><span className="wcm-checkout-safe-dot"/> Secure checkout</div>
                 </header>
 
-                <main className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-6 items-start">
+                <main className="wcm-checkout-layout">
                     {/* Left panel: addresses + billing checkbox (cart removed from here) */}
-                    <section className="site-card p-4 sm:p-6 space-y-6">
-                        <div className="mb-6 space-y-6">
-                            <div className="space-y-4">
+                    <div className="wcm-checkout-main">
+                    <section className="wcm-checkout-form">
+                        <div className="wcm-checkout-contact-delivery">
+                            <div className="wcm-checkout-contact">
                                 <h2 className="text-lg font-semibold">
-                                    Contact details
+                                    <span className="wcm-checkout-step">1</span> Contact details
                                 </h2>
+                                <p className="wcm-checkout-section-note">Already have an account? <Link href="/login?redirect=/checkout">Sign in</Link></p>
 
                                 <div data-error="name">
-                                    <input
+                                    <label htmlFor="guest-name" className="wcm-checkout-label">Full name *</label>
+                                    <input id="guest-name" autoComplete="name" type="text"
                                         placeholder="Full Name"
                                         value={guestInfo.name}
                                         onChange={(e) => {
@@ -1463,7 +1475,8 @@ export default function CheckoutPanel({
                                 </div>
 
                                 <div data-error="email">
-                                    <input
+                                    <label htmlFor="guest-email" className="wcm-checkout-label">Email (optional)</label>
+                                    <input id="guest-email" autoComplete="email" type="email"
                                         placeholder="Email (optional)"
                                         value={guestInfo.email}
                                         onChange={(e) => {
@@ -1486,7 +1499,8 @@ export default function CheckoutPanel({
                                 </div>
 
                                 <div data-error="mobile">
-                                    <input
+                                    <label htmlFor="guest-mobile" className="wcm-checkout-label">Mobile number *</label>
+                                    <input id="guest-mobile" autoComplete="tel" type="tel"
                                         placeholder="Mobile"
                                         value={guestInfo.mobile}
                                         onChange={(e) => {
@@ -1510,10 +1524,10 @@ export default function CheckoutPanel({
                             </div>
                             <div>
                                 <h2 className="text-lg font-semibold">
-                                    Delivery address
+                                    <span className="wcm-checkout-step">2</span> Delivery address
                                 </h2>
                                 <p className="text-sm text-slate-500">
-                                    Select where you'd like us to deliver
+                                    Enter the address where you would like to receive your order.
                                 </p>
                                 <p className="text-xs text-slate-500">
                                     Fields marked with{" "}
@@ -1523,7 +1537,7 @@ export default function CheckoutPanel({
                             </div>
 
                             {showForm && (
-                                <div className="border rounded-xl p-4 bg-slate-50 space-y-3 mt-4">
+                                <div className="wcm-checkout-address-fields">
                                     {/* Address Line 1 */}
                                     <div>
                                         <label className="text-sm font-medium">
@@ -1749,7 +1763,7 @@ export default function CheckoutPanel({
                             </label>
 
                             {!billingSame && (
-                                <div className="border rounded-xl p-4 bg-slate-50 space-y-3">
+                                <div className="wcm-checkout-address-fields">
                                     <div>
                                         <label className="text-sm font-medium">
                                             Address Line 1{" "}
@@ -1916,177 +1930,33 @@ export default function CheckoutPanel({
                             )}
                         </div>
 
-                        <hr className="my-6 border-slate-100" />
+                        
                     </section>
 
-                    {/* Right panel / summary */}
-                    <aside className="site-card p-4 sm:p-6 xl:sticky xl:top-28">
-                        <div className="flex items-center justify-between">
-                            <h2 className="text-lg font-semibold">
-                                Order summary
-                            </h2>
-                            <span className="text-sm text-slate-500">
-                                {cart.length} item{cart.length !== 1 ? "s" : ""}
-                            </span>
-                        </div>
-
-                        <p className="text-sm text-slate-500 mt-1">
-                            Secure payment — we never store your card details
-                        </p>
-
-                        <div className="mt-5 rounded-2xl border border-[#bde5ea] bg-[#f1fafb] p-4">
-                            <div className="flex items-start gap-3">
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#d4f1f3] text-[#065975]">
-                                    <TicketPercent aria-hidden="true" className="h-5 w-5" />
-                                </span>
-                                <div>
-                                    <h3 className="font-bold text-[#065975]">Offers & discount codes</h3>
-                                    <p className="mt-1 text-xs leading-5 text-slate-600">Apply an eligible coupon even when checking out as a guest. First-order and customer-only offers require sign-in.</p>
-                                    <div className="mt-3 flex flex-wrap gap-2"><input aria-label="Coupon code" value={guestCouponInput} onChange={e=>setGuestCouponInput(e.target.value.toUpperCase())} className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Coupon code" disabled={guestCouponBusy}/><button type="button" onClick={()=>void applyGuestCoupon()} disabled={guestCouponBusy || !guestCouponInput.trim()} className="rounded-lg bg-[#065975] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{guestCouponBusy?'Checking…':'Apply'}</button></div>
-                                    {guestCouponError && <p role="alert" className="mt-2 text-sm text-rose-700">{guestCouponError}</p>}
-                                    {guestCouponCode && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-emerald-800"><span>Applied: <strong>{guestCouponCode}</strong>{guestDiscount>0?` · Saved ${formatINR(guestDiscount)}`:guestFreeShipping?' · Free delivery':''}</span><button type="button" className="underline" onClick={()=>{setGuestCouponCode('');setGuestDiscount(0);setGuestFreeShipping(false);}}>Remove</button></div>}
-                                    <Link href="/login?redirect=/checkout" className="mt-3 inline-block text-xs font-medium text-[#065975] underline">Sign in for customer-only offers</Link>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="mt-4 space-y-3 text-sm">
-                            <div className="flex justify-between">
-                                <div>Subtotal</div>
-                                <div>{formatINR(subtotal)}</div>
-                            </div>
-
-                            {guestCouponCode && guestDiscount>0 && <div className="flex justify-between font-semibold text-emerald-800"><span>Coupon discount</span><span>−{formatINR(guestDiscount)}</span></div>}
-                            <div className="flex justify-between items-center">
-                                <div>Delivery</div>
-
-                                {!hasAddress ? (
-                                    <div className="text-xs text-amber-600 font-medium">
-                                        Add address to calculate delivery
-                                    </div>
-                                ) : selectedPincode &&
-                                  deliveryMap[selectedPincode]?.checking ? (
-                                    <div className="text-xs text-gray-400">
-                                        Calculating...
-                                    </div>
-                                ) : selectedPincode &&
-                                  deliveryMap[selectedPincode]?.error ? (
-                                    <div className="text-xs text-red-500">
-                                        Delivery unavailable
-                                    </div>
-                                ) : currentDeliveryCharge === null ? (
-                                    <div className="text-xs text-gray-400">
-                                        —
-                                    </div>
-                                ) : (
-                                    <div>
-                                        {guestFreeShipping && guestCouponCode ? 'Free with coupon' : formatINR(currentDeliveryCharge)}
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="border-t pt-3 mt-3 flex justify-between items-center">
-                                <div className="text-lg font-extrabold">
-                                    Total
-                                </div>
-                                {!hasAddress ? (
-                                    <div className="text-xs text-amber-600">
-                                        Add address to see final total
-                                    </div>
-                                ) : (
-                                    <div className="text-xl font-extrabold text-[#065975]">
-                                        {backendTotal !== null
-                                            ? formatINR(backendTotal)
-                                            : formatINR(total)}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        {cart.some((it) => it.available === false) && (
-                            <p
-                                role="alert"
-                                className="text-sm text-rose-600 mt-3"
-                            >
-                                A gift hamper is unavailable. Return to your
-                                cart to update it.
-                            </p>
-                        )}
-                        {/* Delivery preview */}
-                        {form.city && form.state && form.pincode && (
-                            <p className="text-xs text-slate-500 mb-2">
-                                Delivering to {form.city}, {form.state} —{" "}
-                                {form.pincode}
-                            </p>
-                        )}
-
-                        {/* Desktop place order button */}
-                        <div className="mt-2 flex gap-3">
-                            <button
-                                onClick={placeOrder}
-                                className={`flex-1 py-3 rounded-xl font-semibold shadow transition-transform duration-150 active:scale-[0.98] ${creating || !hasAddress ? "opacity-60 cursor-not-allowed bg-gray-200 text-gray-500" : "bg-linear-to-r from-[#065975] via-[#117b94] to-[#19839a] text-white hover:brightness-95"}`}
-                                disabled={
-                                    creating ||
-                                    paymentInProgress ||
-                                    !cart.length ||
-                                    cart.some((it) => it.available === false)
-                                }
-                                aria-disabled={
-                                    creating ||
-                                    paymentInProgress ||
-                                    !cart.length ||
-                                    cart.some((it) => it.available === false)
-                                }
-                            >
-                                {creating
-                                    ? "Placing order…"
-                                    : `Place order • ${formatINR(backendTotal ?? total)}`}
-                            </button>
-                        </div>
-
-                        <p className="text-xs text-slate-400 mt-3">
-                            By placing your order you agree to our{" "}
-                            <Link
-                                href="/terms"
-                                className="site-text-link underline"
-                            >
-                                Terms &amp; Conditions
-                            </Link>{" "}
-                            and acknowledge our{" "}
-                            <Link
-                                href="/privacy"
-                                className="site-text-link underline"
-                            >
-                                Privacy Policy
-                            </Link>
-                            .
-                        </p>
-
+                    <section className="wcm-checkout-review" aria-label="Items in your bag">
                         {/* --- Your cart section --- */}
-                        <div className="mt-6">
-                            <h3 className="text-md font-medium mb-3">
-                                Your cart
-                            </h3>
+                        <details className="wcm-checkout-items" open>
+                            <summary><span>Your bag</span><span>Review items <span aria-hidden="true">⌄</span></span></summary>
 
                             {/* grid with 2 items per row */}
-                            <div className="flex flex-col gap-4">
+                            <div className="wcm-checkout-item-list">
                                 {cart.map((it) => (
                                     <div
                                         key={it.id}
-                                        className="flex gap-4 p-4 rounded-2xl border border-slate-200 bg-white hover:shadow-md transition-all"
+                                        className="wcm-checkout-item"
                                     >
                                         {/* Image */}
-                                        <div className="relative w-24 h-24 shrink-0 rounded-xl overflow-hidden bg-slate-100">
+                                        <div className="wcm-checkout-item-image">
                                             <Image
                                                 src={safeImg(it.img)}
                                                 alt={it.title}
                                                 fill
-                                                className="object-cover"
+                                                className="object-cover" sizes="64px"
                                             />
                                         </div>
 
                                         {/* Content */}
-                                        <div className="flex flex-col flex-1 justify-between">
+                                        <div className="flex flex-col flex-1 min-w-0 justify-between">
                                             <div>
                                                 <div className="font-semibold text-slate-800 leading-snug">
                                                     {it.title}
@@ -2109,7 +1979,7 @@ export default function CheckoutPanel({
                                                 )}
                                             </div>
 
-                                            <div className="flex items-center justify-between mt-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
                                                 <div className="text-sm text-slate-600">
                                                     Qty{" "}
                                                     <span className="font-semibold">
@@ -2143,42 +2013,157 @@ export default function CheckoutPanel({
                                     </div>
                                 )}
                             </div>
+                        </details>
+                    </section>
+                    </div>
+
+                    {/* Right panel / summary */}
+                    <aside className="wcm-checkout-summary">
+                        <div className="wcm-checkout-summary-heading">
+                            <h2 className="text-lg font-semibold">
+                                Order summary
+                            </h2>
+                            <span className="text-sm text-slate-500">
+                                {cart.reduce((n,it)=>n+it.qty,0)} items
+                            </span>
                         </div>
+
+                        <p className="text-sm text-slate-500 mt-1">
+                            Review final charges before payment.
+                        </p>
+
+
+
+                        <div className="wcm-checkout-coupon">
+                            <div className="flex items-start gap-3">
+                                <span className="wcm-checkout-coupon-icon">
+                                    <TicketPercent aria-hidden="true" className="h-5 w-5" />
+                                </span>
+                                <div>
+                                    <h3 className="font-bold text-[#065975]">Have a coupon?</h3>
+                                    <p className="mt-1 text-xs leading-5 text-slate-600">Apply an eligible coupon even when checking out as a guest. First-order and customer-only offers require sign-in.</p>
+                                    <div className="mt-3 flex flex-wrap gap-2"><input aria-label="Coupon code" value={guestCouponInput} onChange={e=>setGuestCouponInput(e.target.value.toUpperCase())} className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Coupon code" disabled={guestCouponBusy}/><button type="button" onClick={()=>void applyGuestCoupon()} disabled={guestCouponBusy || !guestCouponInput.trim()} className="rounded-lg bg-[#065975] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{guestCouponBusy?'Checking…':'Apply'}</button></div>
+                                    {guestCouponError && <p role="alert" className="mt-2 text-sm text-rose-700">{guestCouponError}</p>}
+                                    {guestCouponCode && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-emerald-800"><span>Applied: <strong>{guestCouponCode}</strong>{guestDiscount>0?` · Saved ${formatINR(guestDiscount)}`:guestFreeShipping?' · Free delivery':''}</span><button type="button" className="underline" onClick={()=>{setGuestCouponCode('');setGuestDiscount(0);setGuestFreeShipping(false);}}>Remove</button></div>}
+                                    <Link href="/login?redirect=/checkout" className="mt-3 inline-block text-xs font-medium text-[#065975] underline">Sign in for customer-only offers</Link>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="wcm-checkout-totals">
+                            <div className="flex justify-between">
+                                <div>Subtotal</div>
+                                <div>{formatINR(subtotal)}</div>
+                            </div>
+
+                            {guestCouponCode && guestDiscount>0 && <div className="flex justify-between font-semibold text-emerald-800"><span>Coupon discount</span><span>−{formatINR(guestDiscount)}</span></div>}
+                            <div className="flex justify-between items-center">
+                                <div>Delivery</div>
+
+                                {!hasAddress ? (
+                                    <div className="text-xs text-amber-600 font-medium">
+                                        Add address to calculate delivery
+                                    </div>
+                                ) : selectedPincode &&
+                                  deliveryMap[selectedPincode]?.checking ? (
+                                    <div className="text-xs text-gray-400">
+                                        Calculating...
+                                    </div>
+                                ) : selectedPincode &&
+                                  deliveryMap[selectedPincode]?.error ? (
+                                    <div className="text-xs text-red-500">
+                                        Delivery unavailable <button type="button" className="site-text-link underline" onClick={()=>selectedPincode && void fetchAndCacheDeliveryCharge(selectedPincode)}>Retry</button>
+                                    </div>
+                                ) : currentDeliveryCharge === null ? (
+                                    <div className="text-xs text-slate-500">Quote pending {selectedPincode && <button type="button" className="site-text-link underline" onClick={()=>void fetchAndCacheDeliveryCharge(selectedPincode)}>Retry</button>}</div>
+                                ) : (
+                                    <div>
+                                        {guestFreeShipping && guestCouponCode ? 'Free with coupon' : formatINR(currentDeliveryCharge)}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="wcm-checkout-total">
+                                <div className="text-lg font-extrabold">
+                                    Total
+                                </div>
+                                {!hasAddress ? (
+                                    <div className="text-xs text-amber-600">
+                                        Add address to see final total
+                                    </div>
+                                ) : (
+                                    <div className="text-xl font-extrabold text-[#065975]">
+                                        {currentDeliveryCharge === null ? "Pending delivery" : formatINR(backendTotal ?? total)}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {cart.some((it) => it.available === false) && (
+                            <p
+                                role="alert"
+                                className="text-sm text-rose-600 mt-3"
+                            >
+                                A gift hamper is unavailable. Return to your
+                                cart to update it.
+                            </p>
+                        )}
+                        {/* Delivery preview */}
+                        {form.city && form.state && form.pincode && (
+                            <p className="text-xs text-slate-500 mb-2">
+                                Delivering to {form.city}, {form.state} —{" "}
+                                {form.pincode}
+                            </p>
+                        )}
+
+                        {/* Desktop place order button */}
+                        <div className="wcm-checkout-pay">
+                            <button
+                                onClick={placeOrder}
+                                className="site-button-primary wcm-checkout-pay-button"
+                                disabled={
+                                    creating ||
+                                    paymentInProgress ||
+                                    !cart.length ||
+                                    cart.some((it) => it.available === false) ||
+                                    !hasAddress || !selectedAddressId || currentDeliveryCharge === null || guestCouponBusy
+                                }
+                                aria-disabled={
+                                    creating ||
+                                    paymentInProgress ||
+                                    !cart.length ||
+                                    cart.some((it) => it.available === false) ||
+                                    !hasAddress || !selectedAddressId || currentDeliveryCharge === null || guestCouponBusy
+                                }
+                            >
+                                {creating
+                                    ? "Placing order…"
+                                    : !hasAddress ? "Enter delivery address" : currentDeliveryCharge === null ? "Waiting for delivery quote" : `Place order • ${formatINR(backendTotal ?? total)}`}
+                            </button>
+                        </div>
+
+                        <p className="wcm-checkout-payment-note">Continue to secure online payment after placing your order.</p>
+                        <p className="wcm-checkout-terms">
+                            By placing your order you agree to our{" "}
+                            <Link
+                                href="/terms"
+                                className="site-text-link underline"
+                            >
+                                Terms &amp; Conditions
+                            </Link>{" "}
+                            and acknowledge our{" "}
+                            <Link
+                                href="/privacy"
+                                className="site-text-link underline"
+                            >
+                                Privacy Policy
+                            </Link>
+                            .
+                        </p>
+
                     </aside>
                 </main>
 
-                {/* MOBILE FIXED BOTTOM BAR */}
-                <div className="fixed left-0 right-0 bottom-0 z-50 md:hidden bg-white/95 backdrop-blur border-t px-4 py-3 shadow-2xl">
-                    <div className="w-full max-w-[1520px] mx-auto flex items-center gap-3">
-                        <div className="flex-1">
-                            <div className="text-sm text-slate-500">Total</div>
-                            <div className="text-lg font-extrabold">
-                                {!hasAddress || currentDeliveryCharge === null
-                                    ? formatINR(subtotal)
-                                    : formatINR(backendTotal ?? total)}
-                            </div>
-                        </div>
-                        <button
-                            onClick={placeOrder}
-                            className={`ml-2 inline-flex items-center gap-2 px-4 py-3 rounded-xl font-semibold transition-all duration-200 active:scale-[0.98]
-                                ${
-                                    creating || paymentInProgress
-                                        ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
-                                        : "bg-linear-to-r from-[#065975] via-[#117b94] to-[#19839a] text-white shadow-lg hover:brightness-95"
-                                }`}
-                            disabled={
-                                creating ||
-                                paymentInProgress ||
-                                !cart.length ||
-                                cart.some((it) => it.available === false)
-                            }
-                        >
-                            {creating
-                                ? "Placing…"
-                                : `Place order • ${formatINR(backendTotal ?? total)}`}
-                        </button>
-                    </div>
-                </div>
             </div>
         </div>
     );

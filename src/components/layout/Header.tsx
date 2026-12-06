@@ -6,7 +6,8 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
     ArrowRight,
-    Gift,
+    Heart,
+    MapPin,
     Menu,
     Search,
     ShoppingBag,
@@ -28,20 +29,20 @@ const links = [
     { label: "Gift hampers", href: "/hampers" },
     { label: "Our stalls", href: "/stalls" },
     { label: "Contact", href: "/contact" },
+    { label: "Track order", href: "/track-order" },
 ];
 
 export default function Header({
-    containerClass = "w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-12",
+    containerClass = "w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-12",
 }: HeaderProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchId = useId();
     const reduceMotion = useReducedMotion();
-    const searchRef = useRef<HTMLInputElement>(null);
+    const drawerRef = useRef<HTMLDivElement>(null);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
     const cartCountRequestRef = useRef(0);
     const [menuOpen, setMenuOpen] = useState(false);
-    const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [cartCount, setCartCount] = useState(0);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -75,14 +76,21 @@ export default function Header({
 
     useEffect(() => {
         setMenuOpen(false);
-        setSearchOpen(false);
     }, [pathname]);
     useEffect(() => {
         if (!menuOpen) return;
         const oldOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
+        const focusable = () => Array.from(drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled])') || []);
+        focusable()[0]?.focus();
         const escape = (event: KeyboardEvent) => {
             if (event.key === "Escape") setMenuOpen(false);
+            if (event.key === "Tab") {
+                const nodes = focusable();
+                const first = nodes[0], last = nodes[nodes.length - 1];
+                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+            }
         };
         window.addEventListener("keydown", escape);
         return () => {
@@ -100,9 +108,6 @@ export default function Header({
         desktop.addEventListener("change", onBreakpointChange);
         return () => desktop.removeEventListener("change", onBreakpointChange);
     }, []);
-    useEffect(() => {
-        if (searchOpen) searchRef.current?.focus();
-    }, [searchOpen]);
 
     function doSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -111,7 +116,6 @@ export default function Header({
                 ? `/products?q=${encodeURIComponent(query.trim())}`
                 : "/products",
         );
-        setSearchOpen(false);
         setMenuOpen(false);
     }
 
@@ -126,7 +130,7 @@ export default function Header({
                     ? "page"
                     : undefined
             }
-            className={`${mobile ? "flex items-center justify-between rounded-2xl px-4 py-4 text-base" : "px-3 py-2.5 text-sm"} font-semibold transition-colors rounded-xl ${pathname === href || (href !== "/" && pathname.startsWith(href + "/")) ? "bg-[#e3f5f8] text-[#086c87]" : "text-slate-700 hover:text-[#086c87] hover:bg-[#eef9fa]"}`}
+            className={`${mobile ? "flex items-center justify-between rounded-2xl px-4 py-4 text-base" : "boutique-nav-link px-3 py-2.5 text-sm"} font-semibold transition-colors rounded-xl ${pathname === href || (href !== "/" && pathname.startsWith(href + "/")) ? "bg-[#e3f5f8] text-[#086c87]" : "text-slate-700 hover:text-[#086c87] hover:bg-[#eef9fa]"}`}
         >
             {label}
             {mobile && <ArrowRight size={17} aria-hidden />}
@@ -135,159 +139,29 @@ export default function Header({
 
     return (
         <>
-            <div className="wcm-announcement text-white text-center text-[11px] sm:text-xs tracking-wide px-3 py-2.5">
-                <span className="text-[#ffcb35]" aria-hidden="true">
-                    ✦
-                </span>{" "}
-                Handmade with love <span className="mx-2 opacity-60">•</span>{" "}
-                Gifts as unique as your memories{" "}
-                <span className="text-[#ffcb35]" aria-hidden="true">
-                    ✦
-                </span>
-            </div>
-            <header className="wcm-header sticky top-0 z-50 border-b border-[#e0edf0] bg-white/95 backdrop-blur-xl">
-                <div className={containerClass}>
-                    <div className="flex min-h-[68px] lg:min-h-[82px] items-center gap-2 sm:gap-5">
-                        {/* Hide the whole wrapper: `.site-icon-button` sets its own
-                            display in globals.css, overriding Tailwind's `hidden`. */}
-                        <div className="shrink-0 min-[1100px]:hidden">
-                            <button
-                                ref={menuButtonRef}
-                                type="button"
-                                className="site-icon-button"
-                                aria-label="Open menu"
-                                aria-expanded={menuOpen}
-                                aria-controls="mobile-store-menu"
-                                onClick={() => setMenuOpen(true)}
-                            >
-                                <Menu size={23} />
-                            </button>
-                        </div>
-                        <Link
-                            href="/"
-                            className="shrink-0 flex items-center gap-2 sm:gap-3 group"
-                            aria-label="We Craft Memories, home"
-                        >
-                            <Image
-                                src="/logo.png"
-                                alt="We Craft Memories"
-                                width={170}
-                                height={87}
-                                className="h-auto max-h-[70px] w-[88px] min-[350px]:w-[100px] min-[390px]:w-[122px] sm:w-[145px] lg:w-[165px] object-contain"
-                                priority
-                            />
-                        </Link>
-                        <nav
-                            aria-label="Main navigation"
-                            className="hidden min-[1100px]:flex items-center gap-1 ml-4"
-                        >
-                            {links.map((link) =>
-                                navLink(link.label, link.href),
-                            )}
-                        </nav>
-                        <div className="ml-auto flex items-center gap-1 sm:gap-2">
-                            <button
-                                className="site-icon-button"
-                                aria-label="Search products"
-                                aria-expanded={searchOpen}
-                                aria-controls="site-search-panel"
-                                onClick={() => setSearchOpen((v) => !v)}
-                                type="button"
-                            >
-                                <Search size={21} />
-                            </button>
-                            <div className="hidden xl:block px-2">
-                                <DeliveryPincodeInput />
-                            </div>
-                            <Link
-                                href="/cart"
-                                aria-label={`Shopping cart, ${cartCount} items`}
-                                className="site-icon-button relative"
-                            >
-                                <ShoppingBag size={22} />
-                                {ready && cartCount > 0 && (
-                                    <span className="absolute -right-1 -top-1 min-w-5 h-5 px-1 rounded-full bg-[#ce3b49] text-white text-[10px] font-bold grid place-items-center">
-                                        {cartCount > 99 ? "99+" : cartCount}
-                                    </span>
-                                )}
-                            </Link>
-                            <Link
-                                href={
-                                    ready && isAuthenticated
-                                        ? "/profile"
-                                        : "/login"
-                                }
-                                className="site-icon-button"
-                                aria-label={
-                                    ready && isAuthenticated
-                                        ? "My account"
-                                        : "Sign in"
-                                }
-                            >
-                                <UserRound size={21} />
-                            </Link>
-                            {ready && isAuthenticated && (
-                                <button
-                                    className="hidden md:inline-flex site-text-link text-xs"
-                                    type="button"
-                                    onClick={() => void logout("/")}
-                                >
-                                    Sign out
-                                </button>
-                            )}
+            <div className="boutique-announcement"><Heart size={13} fill="currentColor" aria-hidden="true"/><span>Handmade happiness, delivered with care.</span><Link href="/shipping">Shipping & delivery <ArrowRight size={13}/></Link></div>
+            <header className="wcm-header boutique-header sticky top-0 z-50 bg-white">
+                <div className={`${containerClass} boutique-header-inner`}>
+                    <div className="boutique-header-row">
+                        <div className="boutique-menu-toggle min-[1100px]:hidden"><button ref={menuButtonRef} type="button" className="site-icon-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobile-store-menu" onClick={()=>setMenuOpen(true)}><Menu size={24}/></button></div>
+                        <Link href="/" className="boutique-logo" aria-label="We Craft Memories, home"><Image src="/logo.png" alt="We Craft Memories" width={170} height={87} priority className="h-auto w-full object-contain"/></Link>
+                        <form className="boutique-search" onSubmit={doSearch} role="search">
+                            <label htmlFor={searchId} className="sr-only">Search handmade gifts</label>
+                            <Search size={20} aria-hidden="true"/>
+                            <input id={searchId} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search handmade gifts…"/>
+                            <button type="submit" aria-label="Search products"><span>Search</span><ArrowRight size={17}/></button>
+                        </form>
+                        <div className="boutique-header-actions">
+                            <Link href={ready&&isAuthenticated?"/profile":"/login"} className="boutique-header-action" aria-label={ready&&isAuthenticated?"My account":"Sign in"}><UserRound size={23}/><span>{ready&&isAuthenticated?"Account":"Sign in"}</span></Link>
+                            <Link href="/cart" className="boutique-header-action" aria-label={`Shopping bag, ${cartCount} items`}><span className="relative"><ShoppingBag size={24}/>{ready&&cartCount>0&&<span className="boutique-cart-count">{cartCount>99?"99+":cartCount}</span>}</span><span>Bag</span></Link>
+                            {ready&&isAuthenticated&&<button type="button" className="hidden min-[1100px]:inline-flex text-xs font-semibold underline" onClick={()=>void logout("/")}>Sign out</button>}
                         </div>
                     </div>
+                    <div className="boutique-nav-row">
+                        <nav className="boutique-nav" aria-label="Main navigation">{links.map(link=>navLink(link.label,link.href))}</nav>
+                        <div className="boutique-delivery"><MapPin size={17}/><span>Deliver to</span><DeliveryPincodeInput/></div>
+                    </div>
                 </div>
-                <AnimatePresence initial={false}>
-                    {searchOpen && (
-                        <motion.div
-                            id="site-search-panel"
-                            initial={
-                                reduceMotion ? false : { height: 0, opacity: 0 }
-                            }
-                            animate={{ height: "auto", opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            className="overflow-hidden border-t border-slate-100 bg-white"
-                        >
-                            <form
-                                className={`${containerClass} flex items-center gap-3 py-3`}
-                                onSubmit={doSearch}
-                                role="search"
-                            >
-                                <label className="sr-only" htmlFor={searchId}>
-                                    Search products
-                                </label>
-                                <Search
-                                    className="text-slate-400 shrink-0"
-                                    size={19}
-                                />
-                                <input
-                                    id={searchId}
-                                    ref={searchRef}
-                                    type="search"
-                                    value={query}
-                                    onChange={(e) => setQuery(e.target.value)}
-                                    placeholder="Try sunflower, crochet, gifts…"
-                                    className="min-w-0 grow py-2.5 outline-none text-sm"
-                                />
-                                <button
-                                    type="submit"
-                                    className="site-button-primary !min-h-10 !px-5"
-                                >
-                                    Search
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchOpen(false)}
-                                    aria-label="Close search"
-                                    className="site-icon-button"
-                                >
-                                    <X size={19} />
-                                </button>
-                            </form>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
             </header>
             <AnimatePresence>
                 {menuOpen && (
@@ -302,9 +176,11 @@ export default function Header({
                             exit={{ opacity: 0 }}
                             className="absolute inset-0 bg-[#0c3241]/55"
                             aria-label="Close menu"
+                            tabIndex={-1}
                             onClick={() => setMenuOpen(false)}
                         />
                         <motion.div
+                            ref={drawerRef}
                             role="dialog"
                             aria-modal="true"
                             aria-label="Navigation menu"

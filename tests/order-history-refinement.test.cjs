@@ -1,0 +1,16 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+const ts=require('typescript');
+const compiled=ts.transpileModule(read('src/lib/orderHistory.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2017}}).outputText;
+const exported={}; new Function('exports',compiled)(exported);
+const {orderLines,orderAmounts,orderStatus}=exported;
+const product={productId:'a',productNameSnapshot:'Flower',quantity:1,sellPrice:100};
+const hamper={hamperId:'a',hamperNameSnapshot:'Gift',quantity:2,sellPrice:300,totalPrice:600};
+const order={orderProductsDetails:[product,{...product,quantity:2,sellPrice:120}],orderHampersDetails:[hamper],orderTotal:940,quotedDeliveryCharge:50,coupon:{discountAmount:100}};
+test('order lines aggregate amounts correctly even with price changes; hampers have independent identities and routes',()=>{const [p,h]=orderLines(order);assert.equal(p.quantity,3);assert.equal(p.amount,340);assert.equal(h.amount,600);assert.equal(h.quantity,2);assert.equal(p.href,'/products/a');assert.equal(h.href,'/hampers/a');});
+test('stored payable total remains authoritative including zero, and missing totals use discounts and free shipping',()=>{assert.equal(orderAmounts({...order,finalPayableAmount:0}).total,0);assert.equal(orderAmounts(order).total,890);assert.equal(orderAmounts({...order,coupon:{discountAmount:100,isFreeShipping:true}}).total,840);assert.equal(orderAmounts(order).count,5);});
+test('statuses retain real backend meaning and do not claim success for pending or unknown orders',()=>{assert.equal(orderStatus('DELIVERED').tone,'complete');assert.equal(orderStatus('PENDING_CONFIRMATION').tone,'progress');assert.equal(orderStatus('Out for Delivery').tone,'shipping');assert.equal(orderStatus('FAILED').tone,'attention');assert.equal(orderStatus().tone,'neutral');assert.equal(orderStatus('PARTIAL_PAYMENT_CONFIRMED').label,'Partial Payment Confirmed');});
+test('orders use scoped responsive layout, working detail links, and pagination-only API',()=>{const src=read('src/components/ProfileOrders.tsx');const css=read('src/app/profile/account.css');assert.match(src,/api\.get\('\/sell_order\/orders',\{params:\{page,limit:perPage\}/);assert.match(src,/\/profile\/order\/\$\{encodeURIComponent/);assert.match(src,/aria-expanded=\{expanded\}/);assert.match(src,/<details className="wcm-oh-breakdown">/);assert.match(src,/Search and filters apply to the current page/);assert.match(css,/\.wcm-oh\{container-type:inline-size/);assert.match(css,/@container \(max-width:340px\)/);});

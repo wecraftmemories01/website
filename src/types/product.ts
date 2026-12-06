@@ -18,6 +18,7 @@ export interface Product {
     sortNumber: number;
     colors: string[];
     sellStockQuantity: number;
+    isAvailableForSale?: boolean;
     rentStockQuantity: number;
     inUse?: boolean;
     createdAt?: string;

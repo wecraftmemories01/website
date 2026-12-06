@@ -1,3 +1,4 @@
+import { PublicApiError } from "./seo";
 import type { PublicStall, StallStatus } from "@/types/stall";
 
 const API_BASE = (
@@ -5,12 +6,13 @@ const API_BASE = (
 ).replace(/\/+$/, "");
 
 async function jsonOrThrow<T>(path: string, signal?: AbortSignal): Promise<T> {
-    const response = await fetch(`${API_BASE}${path}`, {
+    const base = typeof window === "undefined" && process.env.SEO_API_BASE ? process.env.SEO_API_BASE.replace(/\/+$/, "") : API_BASE;
+    const response = await fetch(`${base}${path}`, {
         cache: "no-store",
-        signal,
+        signal: signal ?? AbortSignal.timeout(15000),
     });
     if (!response.ok)
-        throw new Error("We couldn't load our stall details right now.");
+        throw new PublicApiError(response.status);
     return response.json() as Promise<T>;
 }
 

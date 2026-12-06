@@ -2,7 +2,7 @@
 
 import React from "react";
 import { authFetch } from "@/lib/auth";
-import { Lock, CheckCircle, Loader2, XCircle } from "lucide-react";
+import { Lock, CheckCircle, Loader2, XCircle, Eye, EyeOff } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:3000";
 
@@ -19,6 +19,7 @@ export default function SecuritySection() {
     const [current, setCurrent] = React.useState("");
     const [next, setNext] = React.useState("");
     const [confirm, setConfirm] = React.useState("");
+    const [showPasswords, setShowPasswords] = React.useState(false);
     const [loading, setLoading] = React.useState(false);
     const [statusMessage, setStatusMessage] = React.useState<string | null>(
         null,
@@ -88,52 +89,28 @@ export default function SecuritySection() {
     };
 
     return (
-        <section className="bg-white rounded-3xl p-6 lg:p-8 shadow-lg border">
+        <section className="wcm-account-panel wcm-account-security">
             <div className="flex items-center justify-between">
                 <div>
                     <h3 className="text-xl font-bold flex items-center gap-2">
                         <Lock className="w-5 h-5 text-[#065975]" />
-                        Security
+                        Change your password
                     </h3>
                     <p className="text-sm text-slate-500">
-                        Change password and manage security settings.
+                        Choose a strong password you do not use elsewhere.
                     </p>
                 </div>
             </div>
 
-            <form
-                onSubmit={handleSubmit}
-                className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4"
-            >
-                <input
-                    placeholder="Current password"
-                    value={current}
-                    onChange={(e) => setCurrent(e.target.value)}
-                    type="password"
-                    className="p-3 border rounded-xl shadow-sm"
-                    required
-                />
-                <input
-                    placeholder="New password"
-                    value={next}
-                    onChange={(e) => setNext(e.target.value)}
-                    type="password"
-                    className="p-3 border rounded-xl shadow-sm"
-                    required
-                />
-                <input
-                    placeholder="Confirm new"
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    type="password"
-                    className="p-3 border rounded-xl shadow-sm"
-                    required
-                />
-
-                <div className="md:col-span-3 mt-3 flex items-center gap-3">
+            <form onSubmit={handleSubmit} className="wcm-account-password-form">
+                <label>Current password<input autoComplete="current-password" value={current} onChange={e=>setCurrent(e.target.value)} type={showPasswords?"text":"password"} required/></label>
+                <label>New password<input autoComplete="new-password" value={next} onChange={e=>setNext(e.target.value)} type={showPasswords?"text":"password"} required/></label>
+                <label>Confirm new password<input autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} type={showPasswords?"text":"password"} required/></label>
+                <button type="button" className="wcm-account-textlink" aria-pressed={showPasswords} onClick={()=>setShowPasswords(v=>!v)}>{showPasswords?<EyeOff size={17}/>:<Eye size={17}/>} {showPasswords?"Hide passwords":"Show passwords"}</button>
+                <div className="wcm-account-password-actions">
                     <button
                         disabled={loading}
-                        className="px-5 py-3 rounded-lg bg-[#065975] text-white shadow flex items-center gap-2 disabled:opacity-50"
+                        className="wcm-account-primary"
                     >
                         {loading && (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -142,7 +119,7 @@ export default function SecuritySection() {
                     </button>
 
                     {statusMessage && (
-                        <div
+                        <div role={isError?"alert":"status"}
                             className={`text-sm flex items-center gap-2 ${
                                 isError ? "text-red-600" : "text-green-600"
                             }`}

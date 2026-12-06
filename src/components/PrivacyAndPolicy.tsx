@@ -72,6 +72,12 @@ const sections = [
         ),
     },
     {
+        title: "Reviews and optional shopping analytics",
+        body: (<>
+            If you choose to submit a purchase-linked review, your display name, rating, feedback and optional photo may be published after moderation. Do not include private contact details. You may request removal through our contact page. Review invitations and guest tracking links are private; only share them with the intended recipient. With your analytics consent, the store records shopping steps using a random browser-session identifier; these records are retained for up to 90 days. No cart contents, contact details or tracking codes are included in these first-party events. You may change your analytics choice using Cookie settings. If you expressly request a cart follow-up, your chosen contact detail and cart item references are retained for up to 30 days for one support contact. You can withdraw the request or contact us; this is separate from marketing consent.
+        </>),
+    },
+    {
         title: "When information is shared",
         body: (
             <>

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 const STORAGE_KEY = "pwa_prompt_closed_at";
 const WAIT_TIME = 7 * 24 * 60 * 60 * 1000;
 
 export default function PWAInstallPrompt() {
+    const pathname = usePathname();
     const [prompt, setPrompt] = useState<any>(null);
     const [visible, setVisible] = useState(false);
     const [expanded, setExpanded] = useState(false);
@@ -94,7 +96,8 @@ export default function PWAInstallPrompt() {
         setPrompt(null);
     };
 
-    if (!visible) return null;
+    // Installation prompts must not cover buying, checkout or order tracking controls.
+    if (!visible || pathname !== "/profile") return null;
 
     return (
         <div

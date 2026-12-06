@@ -1,3 +1,4 @@
+import "./account.css";
 import { Suspense } from "react";
 import ProfileClient from "../../components/ProfileClient";
 

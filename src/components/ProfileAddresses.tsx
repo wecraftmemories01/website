@@ -159,7 +159,7 @@ export default function ProfileAddresses(props: ProfileAddressesProps) {
                 const json = await res.json();
 
                 // expect backend returns: { ack, page, limit, totalRecords, data: [...] }
-                const rawData = Array.isArray(json.data) ? json.data : [];
+                const rawData = Array.isArray(json.addressData) ? json.addressData : Array.isArray(json.data) ? json.data : [];
                 const mapped = rawData.map(mapServerAddressToLocal);
 
                 // set addresses and totals
@@ -275,12 +275,6 @@ export default function ProfileAddresses(props: ProfileAddressesProps) {
                 String(page),
             )}&limit=${encodeURIComponent(String(PER_PAGE))}`;
 
-            console.debug("[ProfileAddresses] DELETE ->", {
-                url,
-                useId,
-                originalId: id,
-                addr,
-            });
             const res = await authFetch(url, { method: "DELETE" });
             if (!res.ok) {
                 const text = await res.text().catch(() => "");
@@ -441,8 +435,7 @@ export default function ProfileAddresses(props: ProfileAddressesProps) {
     const handleEdit = onEdit ?? internalEdit;
     // IMPORTANT: prefer internalDelete (so the child actually calls the DELETE endpoint).
     // If parent passed an onDelete prop, we'll call it after a successful internal delete (see internalDelete).
-    const handleDelete = onDelete ?? internalDelete;
-    const handleSetDefault = onSetDefault ?? internalSetDefault;
+    
 
     /* ---- Confirmation modal helpers ---- */
     function openConfirm(action: "delete" | "setDefault", id: string | number) {
@@ -551,12 +544,12 @@ export default function ProfileAddresses(props: ProfileAddressesProps) {
     return (
         <section
             id="addresses-area"
-            className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-md md:shadow-lg border"
+            className="wcm-account-panel wcm-account-addresses"
         >
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h3 className="text-lg sm:text-xl font-bold">Addresses</h3>
+                    <h3 className="text-lg sm:text-xl font-bold">Address book</h3>
                     <p className="text-sm text-slate-500">
                         Manage your delivery addresses.
                     </p>
@@ -586,25 +579,23 @@ export default function ProfileAddresses(props: ProfileAddressesProps) {
 
             {!loading && !error && addresses.length === 0 && (
                 <div className="mt-6 text-sm text-slate-500 p-4 border rounded-xl">
-                    No addresses yet.
+                    No saved addresses yet. Add one for a faster checkout.
                 </div>
             )}
 
             {/* Address List */}
             {!loading && !error && addresses.length > 0 && (
-                <div className="mt-6 space-y-4">
-                    {addresses.map((a) => (
+                <div className="wcm-account-address-grid">
+                    {(Array.isArray(externalAddresses) ? addresses.slice((page-1)*PER_PAGE,page*PER_PAGE) : addresses).map((a) => (
                         <div
                             key={a.id}
-                            className="p-4 sm:p-5 border rounded-2xl hover:shadow-md transition bg-white"
+                            className="wcm-account-address-card"
                         >
                             {/* Name + Badge */}
                             <div className="flex flex-wrap items-center gap-2">
                                 <div className="font-semibold text-base sm:text-lg wrap-break-word">
                                     {a.recipientName}
-                                    {a.recipientContact
-                                        ? ` - ${a.recipientContact}`
-                                        : ""}
+                                    
                                 </div>
 
                                 {a.isDefault && (
@@ -614,6 +605,7 @@ export default function ProfileAddresses(props: ProfileAddressesProps) {
                                 )}
                             </div>
 
+                            {a.recipientContact && <p className="text-sm text-slate-600 mt-1">{a.recipientContact}</p>}
                             {/* Address */}
                             <div className="text-sm text-slate-600 mt-2 wrap-break-word">
                                 {a.addressLine1}

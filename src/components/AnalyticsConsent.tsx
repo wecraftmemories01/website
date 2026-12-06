@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {usePathname} from "next/navigation";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { ShieldCheck } from "lucide-react";
 
@@ -11,6 +12,8 @@ type Choice = "yes" | "no" | null;
 
 /** Optional analytics are not loaded before affirmative visitor consent. */
 export default function AnalyticsConsent({ gaId }: { gaId?: string }) {
+  const pathname=usePathname();
+  const privatePage=['/review','/track-order','/guest-order-success','/guest-order-failed','/password_reset','/verifyemail','/verifyupdateemail'].some(p=>pathname===p||(pathname||'').startsWith(p+'/'));
   const [choice, setChoice] = useState<Choice>(null);
   const [ready, setReady] = useState(false);
 
@@ -36,29 +39,29 @@ export default function AnalyticsConsent({ gaId }: { gaId?: string }) {
       /* this visit only */
     }
     setChoice(value);
+    window.dispatchEvent(new Event(COOKIE_CHOICES_EVENT));
   }
 
-  if (!gaId) return null;
+  useEffect(()=>{if(gaId){(window as unknown as Record<string,unknown>)[`ga-disable-${gaId}`]=privatePage||choice!=="yes";}},[gaId,privatePage,choice]);
+  if (privatePage) return null;
   return (
     <>
-      {ready && choice === "yes" && <GoogleAnalytics gaId={gaId} />}
+      {ready && choice === "yes" && gaId && <GoogleAnalytics gaId={gaId} />}
       {ready && choice === null && (
         <aside
           role="dialog"
           aria-label="Analytics cookie choices"
           aria-modal="false"
-          className="wcm-cookie-banner fixed z-[75] bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-[410px] rounded-2xl border border-[#c8dece] bg-white shadow-[0_18px_55px_rgba(20,50,30,.18)] p-5"
+          className="boutique-consent wcm-cookie-banner fixed z-[75] bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-[410px] rounded-2xl border border-[#c8dece] bg-white shadow-[0_18px_55px_rgba(20,50,30,.18)] p-5"
         >
           <div className="flex items-start gap-3">
             <ShieldCheck className="text-[#065975] shrink-0 mt-0.5" size={22} />
             <div className="min-w-0 grow">
               <h2 className="font-extrabold text-[#065975] text-sm">
-                A little choice about analytics
+                Your privacy choices
               </h2>
               <p className="text-sm text-[#576f79] leading-6 mt-1">
-                Essential storage helps keep your cart working. With your
-                permission, we use Google Analytics to understand how our shop
-                is used.
+                Essential storage keeps your cart working. Optional analytics help us understand how the shop is used, including Google Analytics when configured.
               </p>
               <Link
                 className="inline-block text-xs text-[#065975] font-bold underline underline-offset-2 mt-2"
@@ -71,7 +74,7 @@ export default function AnalyticsConsent({ gaId }: { gaId?: string }) {
           <div className="flex flex-wrap gap-2 mt-4">
             <button
               type="button"
-              className="site-button-primary !min-h-10 grow !px-3"
+              className="site-button-outline !min-h-10 grow !px-3"
               onClick={() => choose("yes")}
             >
               Allow analytics

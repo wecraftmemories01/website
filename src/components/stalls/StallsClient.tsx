@@ -39,15 +39,16 @@ const sections: { key: StallStatus; title: string; description: string }[] = [
     },
 ];
 
-export default function StallsClient() {
-    const [stalls, setStalls] = useState<PublicStall[]>([]);
-    const [loading, setLoading] = useState(true);
+export default function StallsClient({initial}: {initial?: PublicStall[]} = {}) {
+    const [stalls, setStalls] = useState<PublicStall[]>(initial ?? []);
+    const [loading, setLoading] = useState(initial === undefined);
     const [error, setError] = useState(false);
     const [retry, setRetry] = useState(0);
     const [filter, setFilter] = useState<Filter>("all");
     const [search, setSearch] = useState("");
 
     useEffect(() => {
+        if (initial !== undefined && retry === 0) return;
         const controller = new AbortController();
         fetchPublicStalls(controller.signal)
             .then((data) => {
@@ -61,7 +62,7 @@ export default function StallsClient() {
                 if (!controller.signal.aborted) setLoading(false);
             });
         return () => controller.abort();
-    }, [retry]);
+    }, [retry, initial]);
 
     const counts = useMemo(
         () => ({

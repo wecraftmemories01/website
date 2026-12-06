@@ -37,7 +37,7 @@ export default function HomeGallery({
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
     const reduceMotion = useReducedMotion();
     const photos = items.filter((item) => Boolean(item.id && item.src));
-    const visible = expanded ? photos : photos.slice(0, 8);
+    const visible = expanded ? photos : photos.slice(0, 4);
 
     useEffect(() => {
         if (activeIndex === null) return;
@@ -73,18 +73,17 @@ export default function HomeGallery({
                         <Camera size={16} /> In real life
                     </span>
                     <h2 className="site-section-title">
-                        Our Work, Beyond the Screen
+                        A few moments from our stalls
                     </h2>
                     <p className="mt-3 max-w-2xl text-sm leading-7 text-[#607368] sm:text-base">
-                        Beautiful moments from exhibitions, markets and pop-ups.
-                        Every photo tells part of our handmade journey.
+                        Real photographs from our exhibitions and pop-ups.
                     </p>
                 </div>
                 <span className="rounded-full border border-[#dce9dd] bg-white px-4 py-2 text-xs font-bold text-[#52715c]">
                     {photos.length} photos
                 </span>
             </div>
-            <div className="grid auto-rows-[105px] grid-cols-2 gap-2.5 sm:auto-rows-[135px] sm:gap-4 md:auto-rows-[150px] md:grid-cols-4 xl:auto-rows-[178px]">
+            <div className="wcm-gallery-grid grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
                 {visible.map((photo, index) => (
                     <motion.button
                         type="button"
@@ -98,16 +97,14 @@ export default function HomeGallery({
                             duration: 0.35,
                             delay: Math.min(index, 5) * 0.035,
                         }}
-                        className={`group relative min-w-0 overflow-hidden rounded-[17px] bg-[#e6ede3] text-left shadow-[0_6px_22px_rgba(20,50,33,.06)] transition-shadow hover:shadow-xl focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#065975] sm:rounded-[23px] ${index === 0 ? "col-span-2 row-span-2" : index === visible.length - 1 && visible.length === 8 ? "col-span-2 row-span-1" : "col-span-1 row-span-1"}`}
+                        className={`group relative min-w-0 overflow-hidden rounded-[17px] bg-[#e6ede3] text-left shadow-[0_6px_22px_rgba(20,50,33,.06)] transition-shadow hover:shadow-xl focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#065975] sm:rounded-[23px] ${"aspect-[4/3]"}`}
                     >
                         <Image
                             src={photo.src}
                             alt={photo.alt}
                             fill
                             sizes={
-                                index === 0
-                                    ? "(max-width: 767px) 100vw, 50vw"
-                                    : "(max-width: 767px) 50vw, 25vw"
+                                "(max-width: 767px) 50vw, 25vw"
                             }
                             className="object-cover transition-transform duration-500 group-hover:scale-[1.055] motion-reduce:transform-none"
                         />
@@ -121,9 +118,7 @@ export default function HomeGallery({
                             </span>
                         )}
                         <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 text-xs font-semibold text-white sm:p-5 sm:text-sm">
-                            <span className="line-clamp-2">
-                                {photo.caption || "Life at We Craft Memories"}
-                            </span>
+                            <span className="sr-only">{photo.caption || "Life at We Craft Memories"}</span>
                             <Maximize2
                                 size={17}
                                 className="shrink-0 opacity-80"
@@ -132,7 +127,7 @@ export default function HomeGallery({
                     </motion.button>
                 ))}
             </div>
-            {photos.length > 8 && (
+            {photos.length > 4 && (
                 <div className="mt-6 flex justify-center">
                     <button
                         type="button"

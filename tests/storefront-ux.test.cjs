@@ -26,8 +26,9 @@ test('navigation has mobile drawer, shopping bag, search and sign in', () => {
   for(const text of ['aria-modal="true"','aria-label="Open menu"','role="search"','fetchCartCountUtil','/cart','/login','/profile','/hampers','/products','DeliveryPincodeInput'])assert.ok(header.includes(text),text);
 });
 test('hamper detail retains server backed cart, availability, gift notes, and included products', () => {
-  const detail=read('src/app/hampers/[slug]/page.tsx');
-  for(const text of ['getHamper(','addHamperToCart(','maxOrderQuantity','isAvailableForSale','hamper.products.map','hamper-note','HamperMediaImage','HamperRichDescription'])assert.ok(detail.includes(text),text);
+  const detail=read('src/components/HamperDetailClient.tsx');
+  assert.match(read('src/app/hampers/[slug]/page.tsx'), /publicJson.*hamper\/sell/);
+  for(const text of ['addHamperToCart(','maxOrderQuantity','isAvailableForSale','hamper.products.map','hamper-note','HamperMediaImage','HamperRichDescription'])assert.ok(detail.includes(text),text);
 });
 test('cart and checkout still support regular and hamper items', () => {
   const cart=read('src/components/ClientCart.tsx');

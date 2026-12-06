@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 
 type Option = { id: string; label: string; count?: number };
 
@@ -68,7 +68,7 @@ function ChoiceGroup({ group }: { group: Group }) {
     const shown = showAll || term ? choices : choices.slice(0, 8);
     return (
         <section
-            className="rounded-[17px] border border-[#e3f2f5] bg-[#fbfeff] px-3.5 py-3.5 sm:px-4"
+            className="wcm-facet"
             aria-label={group.title}
         >
             <button
@@ -108,7 +108,7 @@ function ChoiceGroup({ group }: { group: Group }) {
                             />
                         </div>
                     )}
-                    <div className="flex flex-wrap gap-2">
+                    <div className="wcm-facet-options">
                         {shown.map((option) => {
                             const active = group.selected.includes(option.id);
                             const disabled = !active && option.count === 0;
@@ -119,14 +119,15 @@ function ChoiceGroup({ group }: { group: Group }) {
                                     aria-pressed={active}
                                     disabled={disabled}
                                     onClick={() => group.toggle(option.id)}
-                                    className={`min-h-9 max-w-full rounded-full border px-3 py-1.5 text-xs sm:text-sm font-medium transition-all duration-200 ${active ? "border-[#065975] bg-[#065975] text-white shadow-sm" : disabled ? "border-[#f1f8f9] bg-[#f7f8f6] text-[#adb9ae]" : "border-[#dbecf0] bg-[#f8fbf7] text-[#36584a] hover:border-[#83aa91] hover:bg-[#e6f7f9]"}`}
+                                    className="wcm-facet-option"
                                 >
-                                    <span className="break-words">
+                                    <span className="wcm-facet-check" aria-hidden="true">{active && <Check size={12}/>}</span>
+                                    <span className="wcm-facet-name">
                                         {option.label}
                                     </span>
                                     {typeof option.count === "number" && (
                                         <span
-                                            className={`ml-1.5 text-[11px] ${active ? "text-white/70" : "text-[#8b9a8b]"}`}
+                                            className="wcm-facet-count"
                                         >
                                             {option.count}
                                         </span>
@@ -211,7 +212,7 @@ export default function SidebarFilters(props: Props) {
         Number(props.maxPrice !== "") +
         Number(Boolean(props.q.trim()));
     return (
-        <div className={isSidebar ? "space-y-3" : "space-y-4"}>
+        <div className="wcm-facets">
             <div
                 className={
                     isSidebar
@@ -245,10 +246,10 @@ export default function SidebarFilters(props: Props) {
                         </div>
                     </div>
                 )}
-                <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-[#deebde] bg-[#f5fbfc] px-4 text-sm font-semibold text-[#365b4b]">
+                <label className="wcm-facet-stock">
                     <input
                         type="checkbox"
-                        className="h-4 w-4"
+                        className="h-4 w-4 accent-[#074e60]"
                         checked={props.inStockOnly}
                         onChange={props.onToggleInStock}
                     />{" "}
@@ -257,22 +258,20 @@ export default function SidebarFilters(props: Props) {
             </div>
             <div
                 className={
-                    isSidebar
-                        ? "grid gap-3"
-                        : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                    "wcm-facet-groups"
                 }
             >
                 {groups.map((group) => (
                     <ChoiceGroup key={group.id} group={group} />
                 ))}
                 <section
-                    className="rounded-[17px] border border-[#e3f2f5] bg-[#fbfeff] px-3.5 py-3.5 sm:px-4"
+                    className="wcm-facet"
                     aria-label="Price range"
                 >
                     <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#234b3e]">
                         <SlidersHorizontal size={16} /> Budget
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-2">
                         <label className="min-w-0 text-xs font-medium text-[#667d70]">
                             Minimum ₹
                             <input

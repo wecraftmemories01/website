@@ -227,16 +227,16 @@ export default function ProfileSection({
         newEmail.trim() !== "" && newEmail.trim() !== (pendingEmail ?? localUser.email);
 
     return (
-        <div className="border p-4 rounded-2xl bg-white">
+        <div className="wcm-account-panel wcm-account-personal">
             {/* Header */}
             <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-semibold flex items-center gap-2">
-                    Profile Information
+                    Your contact information
                 </h2>
                 {!editing && (
                     <button
                         onClick={onEdit}
-                        className="text-sm flex items-center gap-1 text-blue-600 hover:underline"
+                        className="text-sm flex items-center gap-1 text-[#074e60] hover:underline"
                     >
                         <Edit2 size={14} /> Edit
                     </button>
@@ -244,11 +244,11 @@ export default function ProfileSection({
             </div>
 
             {/* Name */}
-            <div className="mb-3">
-                <label className="text-sm text-slate-500">Name</label>
+            <div className="wcm-account-field">
+                <label htmlFor="account-name" className="text-sm text-slate-500">Name</label>
                 {editing ? (
                     <input
-                        type="text"
+                        id="account-name" autoComplete="name" type="text"
                         value={nameDraft}
                         onChange={(e) => onChangeDraft("name", e.target.value)}
                         className="border rounded-lg p-2 w-full text-sm mt-1"
@@ -259,11 +259,11 @@ export default function ProfileSection({
             </div>
 
             {/* Mobile */}
-            <div className="mb-3">
-                <label className="text-sm text-slate-500">Mobile (optional)</label>
+            <div className="wcm-account-field">
+                <label htmlFor="account-mobile" className="text-sm text-slate-500">Mobile (optional)</label>
                 {editing ? (
                     <input
-                        type="tel"
+                        id="account-mobile" autoComplete="tel" type="tel"
                         value={mobileDraft}
                         onChange={(e) => onChangeDraft("mobile", e.target.value)}
                         className="border rounded-lg p-2 w-full text-sm mt-1"
@@ -279,7 +279,7 @@ export default function ProfileSection({
                     <button
                         onClick={saveProfileFields}
                         disabled={!canSaveProfileFields || loading}
-                        className="bg-blue-600 text-white px-4 py-1 rounded-lg text-sm disabled:opacity-50 flex items-center gap-2"
+                        className="bg-[#074e60] text-white px-4 py-1 rounded-lg text-sm disabled:opacity-50 flex items-center gap-2"
                     >
                         {loading && <Loader2 className="animate-spin" size={14} />}
                         Save
@@ -297,7 +297,7 @@ export default function ProfileSection({
             )}
 
             {/* Email Section */}
-            <div className="mt-4 pt-4 border-t">
+            <div className="wcm-account-email">
                 <div className="flex items-center justify-between mb-2">
                     <h3 className="text-base font-semibold flex items-center gap-2">
                         <Mail size={16} /> Email Address
@@ -310,7 +310,7 @@ export default function ProfileSection({
                                 setEmailMessage(null);
                                 setNewEmail(pendingEmail ?? localUser.email);
                             }}
-                            className="text-sm flex items-center gap-1 text-blue-600 hover:underline"
+                            className="text-sm flex items-center gap-1 text-[#074e60] hover:underline"
                         >
                             <Edit2 size={14} /> Change
                         </button>
@@ -319,7 +319,7 @@ export default function ProfileSection({
 
                 {!emailEditing ? (
                     <div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             <span className="font-medium">{localUser.email || "—"}</span>
 
                             {localUser.isEmailVerified ? (
@@ -366,7 +366,7 @@ export default function ProfileSection({
                 ) : (
                     <div className="flex flex-col gap-3">
                         {/* current email line */}
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             <span className="font-medium">{localUser.email || "—"}</span>
                             {localUser.isEmailVerified ? (
                                 <span className="inline-flex items-center gap-1 text-xs font-medium rounded-full px-2 py-0.5 bg-green-100 text-green-800">
@@ -382,7 +382,7 @@ export default function ProfileSection({
                         {/* Input area for new email */}
                         <div className="flex flex-col gap-2">
                             <input
-                                type="email"
+                                type="email" aria-label="New email address" autoComplete="email"
                                 value={newEmail}
                                 onChange={(e) => setNewEmail(e.target.value)}
                                 placeholder="Enter new email"
@@ -393,7 +393,7 @@ export default function ProfileSection({
                                     <button
                                         onClick={onClickSend}
                                         disabled={loading}
-                                        className="bg-blue-600 text-white px-3 py-1 rounded-lg text-sm flex items-center gap-1 disabled:opacity-50"
+                                        className="bg-[#074e60] text-white px-3 py-1 rounded-lg text-sm flex items-center gap-1 disabled:opacity-50"
                                     >
                                         {loading && <Loader2 className="animate-spin" size={14} />}
                                         Send Verification Email

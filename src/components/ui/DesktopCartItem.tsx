@@ -6,6 +6,7 @@ import { hasValidSellPrice } from "@/lib/productPricing";
 
 type Props = {
     item: any;
+    isAuthenticated?: boolean;
     disabled?: boolean;
     outOfStock?: boolean;
     removeDisabled?: boolean;
@@ -18,6 +19,7 @@ type Props = {
 };
 export default function DesktopCartItem({
     item,
+    isAuthenticated = true,
     disabled,
     outOfStock = false,
     removeDisabled = false,
@@ -34,19 +36,19 @@ export default function DesktopCartItem({
         "/no-image-placeholder.png";
     return (
         <div
-            className={`flex flex-wrap gap-4 px-3 sm:px-5 py-5 items-start border-b border-[#e7ece7] last:border-b-0 ${outOfStock ? "bg-slate-100" : ""}`}
+            className={`wcm-cart-product-row ${outOfStock ? "bg-slate-100" : ""}`}
         >
-            <div className="w-20 h-20 shrink-0 bg-[#ecf8f9] rounded-2xl overflow-hidden">
+            <div className="wcm-cart-product-image">
                 <Image
                     src={imageSrc}
                     onError={() => setImageError(true)}
                     alt={item.productPublicName || "Product"}
-                    width={80}
-                    height={80}
+                    width={112}
+                    height={112}
                     className={`w-full h-full object-cover ${outOfStock ? "grayscale opacity-60" : ""}`}
                 />
             </div>
-            <div className="flex-1 min-w-[130px]">
+            <div className="wcm-cart-product-copy">
                 <h3
                     className={`text-sm font-bold leading-6 ${outOfStock ? "text-slate-500" : "text-[#173b4a]"}`}
                 >
@@ -63,16 +65,16 @@ export default function DesktopCartItem({
                         : "Price not available"}{" "}
                     each
                 </p>
-                <button
+                {isAuthenticated && <button
                     type="button"
                     onClick={onSave}
                     disabled={disabled || outOfStock}
                     className="text-xs text-slate-500 hover:text-[#065975] hover:underline mt-2 disabled:opacity-50"
                 >
                     Save for later
-                </button>
+                </button>}
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 ml-auto">
+            <div className="wcm-cart-product-controls">
                 <div className="flex items-center border border-[#dae6dc] rounded-xl overflow-hidden">
                     <button
                         type="button"

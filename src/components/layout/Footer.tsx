@@ -36,7 +36,7 @@ export default function Footer({
     containerClass = "w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-12",
 }: FooterProps) {
     return (
-        <footer className="wcm-footer mt-16 border-t border-[#d8ebef] bg-[#ecf8f9] text-slate-800">
+        <footer className="boutique-footer wcm-footer mt-16 border-t border-[#d8ebef] bg-[#ecf8f9] text-slate-800">
             <div
                 className={`${containerClass} grid gap-10 py-12 sm:py-16 md:grid-cols-[1.5fr_1fr_1fr_1fr]`}
             >
@@ -163,6 +163,9 @@ export default function Footer({
                                 Privacy policy
                             </Link>
                         </li>
+                        <li><Link href="/shipping">Shipping & delivery</Link></li>
+                        <li><Link href="/returns">Returns & refunds</Link></li>
+                        <li><Link href="/track-order">Track your order</Link></li>
                         <li>
                             <Link
                                 className="hover:text-[#065975]"

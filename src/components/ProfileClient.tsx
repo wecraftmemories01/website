@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { User, Edit2, Lock, MapPin, Box, LogOut } from "lucide-react";
-import type { Address as SharedAddress } from "../types/address";
+import { User, Lock, MapPin, Package, LogOut, LayoutGrid, Heart, ArrowUpRight, ArrowRight, ChevronRight, ShoppingBag, MessageCircle, CheckCircle, Flower2, Mail } from "lucide-react";
+import Link from "next/link";
+import ProfileFavourites from "./ProfileFavourites";
 import api from "@/services/api";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -50,6 +51,16 @@ function getStoredCustomerId(): string | null {
     }
 }
 
+type AccountTab = "overview" | "profile" | "security" | "addresses" | "orders" | "favourites";
+const accountTabs: { key: AccountTab; label: string; icon: typeof User; description: string }[] = [
+    {key:"overview", label:"Overview", icon:LayoutGrid, description:"Your account at a glance"},
+    {key:"orders", label:"My orders", icon:Package, description:"Track and revisit your purchases"},
+    {key:"favourites", label:"Saved favourites", icon:Heart, description:"Keep the things you love close"},
+    {key:"addresses", label:"Delivery addresses", icon:MapPin, description:"Manage where your gifts go"},
+    {key:"profile", label:"Personal details", icon:User, description:"Update your contact information"},
+    {key:"security", label:"Password & security", icon:Lock, description:"Keep your account protected"},
+];
+type RecentOrder = { _id?: string; orderId?: string; orderNumber?: string | number; purchaseDate?: string; orderStatus?: {status?: string} };
 /* ---------- MAIN PAGE ---------- */
 export default function ProfilePageAlt(): React.ReactElement {
     const router = useRouter();
@@ -57,9 +68,7 @@ export default function ProfilePageAlt(): React.ReactElement {
     const contentRef = useRef<HTMLDivElement | null>(null);
     const [user, setUser] = useState<UserProfile | null>(null);
     const [addresses, setAddresses] = useState<LocalAddress[]>([]);
-    const [activeTab, setActiveTab] = useState<
-        "overview" | "profile" | "security" | "addresses" | "orders"
-    >("overview");
+    const [activeTab, setActiveTab] = useState<AccountTab>("overview");
 
     const [editingProfile, setEditingProfile] = useState(false);
     const [profileDraft, setProfileDraft] =
@@ -69,12 +78,15 @@ export default function ProfilePageAlt(): React.ReactElement {
     const [addrDraft, setAddrDraft] = useState<LocalAddress | null>(null);
     const [addrEditing, setAddrEditing] = useState(false);
 
-    const [pwMsg, setPwMsg] = useState<string | null>(null);
-    const [loadingUser, setLoadingUser] = useState(false);
+    const [loadingUser, setLoadingUser] = useState(true);
     const [userError, setUserError] = useState<string | null>(null);
 
     const [ordersCount, setOrdersCount] = useState<number | null>(null);
-    const [loadingOrders, setLoadingOrders] = useState(false);
+    const [loadingOrders, setLoadingOrders] = useState(true);
+    const [recentOrder, setRecentOrder] = useState<RecentOrder | null>(null);
+    const [addressLoading, setAddressLoading] = useState(true);
+    const [addressError, setAddressError] = useState(false);
+    const [retry, setRetry] = useState(0);
 
     const API_BASE =
         process.env.NEXT_PUBLIC_API_BASE || "http://localhost:3000";
@@ -92,10 +104,11 @@ export default function ProfilePageAlt(): React.ReactElement {
             "security",
             "addresses",
             "orders",
+            "favourites",
         ];
 
         if (tab && allowedTabs.includes(tab)) {
-            setActiveTab(tab as any);
+            setActiveTab(tab as AccountTab);
         } else {
             setActiveTab("overview");
         }
@@ -115,7 +128,7 @@ export default function ProfilePageAlt(): React.ReactElement {
             setUserError(null);
 
             try {
-                const res = await api.get(`/customer/${custId}`);
+                const res = await api.get(`/customer/${custId}`, { signal: controller.signal });
                 const payload = res.data;
 
                 if (payload?.ack === "success" && payload?.customerData?._id) {
@@ -137,16 +150,17 @@ export default function ProfilePageAlt(): React.ReactElement {
                     );
                 }
             } catch (err: any) {
+                if (controller.signal.aborted) return;
                 console.error("Error fetching customer", err);
                 setUserError(err?.message ?? "Failed to load customer");
             } finally {
-                setLoadingUser(false);
+                if (!controller.signal.aborted) setLoadingUser(false);
             }
         }
 
         fetchCustomer();
         return () => controller.abort();
-    }, [API_BASE]);
+    }, [API_BASE, retry]);
 
     /* ---------- FETCH ADDRESSES ---------- */
     useEffect(() => {
@@ -156,12 +170,14 @@ export default function ProfilePageAlt(): React.ReactElement {
         let mounted = true;
 
         async function fetchAddresses() {
+            setAddressLoading(true); setAddressError(false);
             try {
                 const res = await api.get(`/customer/${custId}/address`);
                 const json = res.data;
 
                 if (!mounted) return;
 
+                if (json.ack !== "success" || !Array.isArray(json.addressData)) throw new Error("Unable to load addresses");
                 const data: LocalAddress[] = Array.isArray(json.addressData)
                     ? json.addressData.map((s: any) => ({
                           id: s._id
@@ -185,15 +201,16 @@ export default function ProfilePageAlt(): React.ReactElement {
 
                 setAddresses(data);
             } catch (err) {
+                if (mounted) setAddressError(true);
                 console.error("addresses fetch error", err);
-            }
+            } finally { if (mounted) setAddressLoading(false); }
         }
 
         fetchAddresses();
         return () => {
             mounted = false;
         };
-    }, [API_BASE]);
+    }, [API_BASE, retry]);
 
     /* ---------- FETCH ORDERS COUNT ---------- */
     useEffect(() => {
@@ -205,31 +222,32 @@ export default function ProfilePageAlt(): React.ReactElement {
         async function fetchOrdersCount() {
             setLoadingOrders(true);
             try {
-                const apiBase = API_BASE.replace(/\/$/, "");
-
                 const res = await api.get(`/sell_order/orders`, {
-                    params: { page: 1, limit: 1 },
+                    params: { page: 1, limit: 1 }, signal: controller.signal,
                 });
 
                 const payload = res.data;
 
+                if (payload.ack !== "success") throw new Error("Unable to load orders");
+                setRecentOrder(Array.isArray(payload.data) ? payload.data[0] ?? null : null);
                 if (typeof payload.totalRecords === "number") {
                     setOrdersCount(payload.totalRecords);
                 } else {
-                    setOrdersCount(0);
+                    setOrdersCount(null);
                 }
             } catch (err) {
-                if ((err as any).name !== "AbortError") {
+                if (!controller.signal.aborted) {
+                    setOrdersCount(null); setRecentOrder(null);
                     console.error("orders fetch error", err);
                 }
             } finally {
-                setLoadingOrders(false);
+                if (!controller.signal.aborted) setLoadingOrders(false);
             }
         }
 
         fetchOrdersCount();
         return () => controller.abort();
-    }, [user?.id, API_BASE]);
+    }, [API_BASE, retry]);
 
     const defaultAddress = useMemo(
         () => addresses.find((a) => a.isDefault) ?? null,
@@ -260,32 +278,16 @@ export default function ProfilePageAlt(): React.ReactElement {
 
     /** Create a tab change helper */
     function changeTab(
-        tab: "overview" | "profile" | "security" | "addresses" | "orders",
+        tab: AccountTab,
     ) {
         setActiveTab(tab);
 
         router.replace(`?tab=${tab}`, { scroll: false });
 
-        // scroll to section on mobile
-        setTimeout(() => {
-            if (
-                typeof window !== "undefined" &&
-                window.innerWidth < 1024 &&
-                contentRef.current
-            ) {
-                const headerOffset = 130;
-
-                const elementPosition =
-                    contentRef.current.getBoundingClientRect().top;
-                const offsetPosition =
-                    elementPosition + window.pageYOffset - headerOffset;
-
-                window.scrollTo({
-                    top: offsetPosition,
-                    behavior: "smooth",
-                });
-            }
-        }, 100);
+        // Focus the active view without hiding the navigation behind the header.
+        if (typeof window !== "undefined" && window.innerWidth < 900) {
+            requestAnimationFrame(() => contentRef.current?.scrollIntoView({block:"start", inline:"nearest", behavior:"auto"}));
+        }
     }
 
     function handleAddressCreated(local: ModalAddress) {
@@ -362,182 +364,42 @@ export default function ProfilePageAlt(): React.ReactElement {
         setAddrDraft(null);
     }
 
-    function handleChangePassword(payload: { current: string; next: string }) {
-        console.log("change pwd", payload);
-        setPwMsg("Password changed (mock)");
-        setTimeout(() => setPwMsg(null), 3000);
-    }
-
-    const PasswordComp = ProfilePasswordUpdate as any;
-
-    /* ---------- RENDER ---------- */
+    const currentView = accountTabs.find(tab => tab.key === activeTab) ?? accountTabs[0];
+    const firstName = user?.name?.trim().split(/\s+/)[0];
+    const initials = user?.name?.trim().split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase() || "?";
+    const recentId = recentOrder?.orderId || recentOrder?._id;
+    const showOrders = activeTab === "orders" && !loadingUser && !userError && !!user;
     return (
-        <div className="min-h-screen bg-linear-to-b from-[#fbfdff] to-white p-6 md:p-8 font-sans text-slate-900">
-            <div className="w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8">
-                {/* LEFT SIDEBAR */}
-                <aside className="lg:col-span-4 col-span-1">
-                    <div className="bg-white rounded-3xl p-6 lg:p-8 shadow-xl border border-slate-100 sticky top-8">
-                        <div className="flex items-center gap-4">
-                            <div
-                                style={{ width: 84, height: 84 }}
-                                className="rounded-3xl bg-linear-to-br from-[#065975] to-[#19839a] text-white grid place-items-center font-extrabold text-xl shadow-2xl"
-                            >
-                                {(user?.name ?? "?")
-                                    .split(" ")
-                                    .map((s) => s[0] ?? "")
-                                    .slice(0, 2)
-                                    .join("")
-                                    .toUpperCase()}
-                            </div>
-                            <div>
-                                <h2 className="text-2xl font-semibold">
-                                    {user?.name}
-                                </h2>
-                                <p className="text-sm text-slate-500">
-                                    {user?.email}
-                                </p>
-                                <p className="text-base text-slate-700 mt-1">
-                                    {user?.mobile}
-                                </p>
-                            </div>
+        <div className="wcm-account">
+            <div className="wcm-account-wrap">
+                {showOrders ? (
+                    <nav className="wcm-account-crumb wcm-account-order-crumb" aria-label="Breadcrumb">
+                        <Link href="/">Home</Link><ChevronRight size={13} aria-hidden="true"/>
+                        <Link href="/profile?tab=overview">My account</Link><ChevronRight size={13} aria-hidden="true"/>
+                        <span aria-current="page">My orders</span>
+                    </nav>
+                ) : (
+                    <div className="wcm-account-top"><div><div className="wcm-account-crumb"><Link href="/">Home</Link><ChevronRight size={13}/> <span>My account</span></div><h1>My account<span>.</span></h1><p>A little space for everything you love.</p></div><Link className="wcm-account-textlink" href="/products">Continue shopping <ArrowUpRight size={16}/></Link></div>
+                )}
+                {loadingUser ? <div className="wcm-account-state" role="status">Loading your account…</div> : userError || !user ? <div className="wcm-account-state" role="alert"><h2>We couldn't load your account.</h2><p>Please try again or sign in if your session has expired.</p><button className="wcm-account-primary" onClick={()=>setRetry(v=>v+1)}>Try again</button><Link href="/login">Sign in</Link></div> : <div className="wcm-account-layout">
+                    <aside className="wcm-account-sidebar">
+                        <div className="wcm-account-identity"><div className="wcm-account-avatar">{initials}</div><div><strong>{user.name || "Your account"}</strong><span>{user.email || user.mobile || "WeCraftMemories customer"}</span></div></div>
+                        <nav aria-label="Account navigation" className="wcm-account-nav">{accountTabs.map(({key,label,icon:Icon})=><button type="button" key={key} aria-current={activeTab===key?"page":undefined} onClick={()=>changeTab(key)}><Icon size={19}/><span>{label}</span><ChevronRight className="wcm-account-nav-arrow" size={15}/></button>)}</nav>
+                        <button type="button" className="wcm-account-logout" onClick={()=>logout("/login")}><LogOut size={18}/> Sign out</button>
+                        <div className="wcm-account-side-help"><MessageCircle size={22}/><strong>Here to help</strong><p>Questions about a gift or an order?</p><Link href="/contact">Contact us <ArrowRight size={14}/></Link></div>
+                    </aside>
+                    <div ref={contentRef} className="wcm-account-content">
+                    {activeTab === "overview" ? <>
+                        <section className="wcm-account-welcome"><div className="wcm-account-welcome-copy"><span>YOUR WECRAFTMEMORIES SPACE</span><h2>Hello{firstName ? `, ${firstName}` : ""}!</h2><p>From little surprises to special celebrations, keep your handmade finds and orders together.</p><Link href="/products">Find something lovely <ArrowRight size={16}/></Link></div><div className="wcm-account-flower" aria-hidden="true"><Flower2 size={152} strokeWidth={.7}/><Heart size={36} strokeWidth={1}/></div></section>
+                        <div className="wcm-account-shortcuts">
+                            <button type="button" onClick={()=>changeTab("orders")}><span className="wcm-account-tile-icon peach"><Package size={23}/></span><span><strong>{loadingOrders ? "…" : ordersCount ?? "—"}</strong><small>Orders placed</small></span><ArrowUpRight size={16}/></button>
+                            <button type="button" onClick={()=>changeTab("favourites")}><span className="wcm-account-tile-icon lavender"><Heart size={23}/></span><span><strong>Saved</strong><small>Your favourites</small></span><ArrowUpRight size={16}/></button>
+                            <button type="button" onClick={()=>changeTab("addresses")}><span className="wcm-account-tile-icon butter"><MapPin size={23}/></span><span><strong>{addressLoading ? "…" : addressError ? "—" : addresses.length}</strong><small>Delivery addresses</small></span><ArrowUpRight size={16}/></button>
                         </div>
-
-                        <div className="mt-4">
-                            {loadingUser && (
-                                <div className="text-xs text-slate-500">
-                                    Loading account...
-                                </div>
-                            )}
-                            {userError && (
-                                <div className="text-xs text-rose-600">
-                                    Failed to load account
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="mt-6 grid grid-cols-2 gap-4 text-center">
-                            <div className="p-4 rounded-2xl border bg-[#f0f9ff]">
-                                <div className="text-xs text-slate-500">
-                                    Orders
-                                </div>
-                                <div className="font-semibold text-2xl mt-1">
-                                    {loadingOrders
-                                        ? "Loading…"
-                                        : (ordersCount ?? "—")}
-                                </div>
-                                <div className="text-xs text-slate-400">
-                                    Active & recent
-                                </div>
-                            </div>
-                            <div className="p-4 rounded-2xl border bg-[#fffaf0]">
-                                <div className="text-xs text-slate-500">
-                                    Default Pincode
-                                </div>
-                                <div className="font-semibold text-sm truncate mt-1">
-                                    {defaultAddress
-                                        ? defaultAddress.pincode
-                                        : "Not set"}
-                                </div>
-                                <div className="text-xs text-slate-400 mt-1">
-                                    {defaultAddress ? defaultAddress.city : "—"}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="mt-6 flex flex-col gap-3">
-                            {[
-                                {
-                                    key: "overview",
-                                    icon: <User />,
-                                    label: "Overview",
-                                },
-                                {
-                                    key: "profile",
-                                    icon: <Edit2 />,
-                                    label: "Edit profile",
-                                },
-                                {
-                                    key: "security",
-                                    icon: <Lock />,
-                                    label: "Security",
-                                },
-                                {
-                                    key: "addresses",
-                                    icon: <MapPin />,
-                                    label: "Addresses",
-                                },
-                                {
-                                    key: "orders",
-                                    icon: <Box />,
-                                    label: "Orders",
-                                },
-                            ].map((tab) => (
-                                <button
-                                    key={tab.key}
-                                    onClick={() => changeTab(tab.key as any)}
-                                    className={`flex items-center gap-3 px-5 py-3 rounded-lg text-sm font-medium border transition ${
-                                        activeTab === tab.key
-                                            ? "bg-[#065975] text-white"
-                                            : "bg-white hover:bg-slate-50"
-                                    }`}
-                                >
-                                    {React.cloneElement(tab.icon, {
-                                        className: "w-5 h-5",
-                                    })}
-                                    {tab.label}
-                                </button>
-                            ))}
-                            <button
-                                onClick={() => logout("/login")}
-                                className="flex items-center gap-3 px-5 py-3 rounded-lg text-sm font-medium border bg-red-50 text-red-600 hover:bg-red-100 transition mt-3"
-                            >
-                                <LogOut className="w-5 h-5" />
-                                Logout
-                            </button>
-                        </div>
-                    </div>
-                </aside>
-
-                {/* MAIN CONTENT */}
-                <main
-                    ref={contentRef}
-                    className="lg:col-span-8 col-span-1 space-y-8"
-                >
-                    {activeTab === "overview" && (
-                        <section className="bg-linear-to-r from-[#e8fbfa] to-white rounded-3xl p-6 lg:p-8 shadow-lg border">
-                            <h3 className="text-2xl font-bold">
-                                Welcome back,{" "}
-                                {user?.name?.split(" ")[0] ?? "there"} 👋
-                            </h3>
-                            <p className="text-sm text-slate-600 mt-2">
-                                Here's a snapshot of your account — quick
-                                actions you might want to check.
-                            </p>
-
-                            <div className="mt-5 flex flex-wrap gap-3">
-                                <button
-                                    onClick={() => changeTab("profile")}
-                                    className="px-4 py-2 rounded-md bg-white border shadow-sm hover:shadow-md transition"
-                                >
-                                    Edit profile
-                                </button>
-
-                                <button
-                                    onClick={openAddAddress}
-                                    className="px-4 py-2 rounded-md bg-[#065975] text-white shadow-md hover:scale-[1.01] transition"
-                                >
-                                    Add address
-                                </button>
-
-                                <button
-                                    onClick={() => changeTab("orders")}
-                                    className="px-4 py-2 rounded-md bg-white border shadow-sm hover:shadow-md transition"
-                                >
-                                    View orders
-                                </button>
-                            </div>
-                        </section>
-                    )}
+                        <section className="wcm-account-panel"><div className="wcm-account-section-head"><div><span className="wcm-account-kicker">YOUR PURCHASES</span><h2>Recent order</h2></div><button className="wcm-account-textlink" onClick={()=>changeTab("orders")}>All orders <ArrowRight size={15}/></button></div>
+                        {loadingOrders ? <p role="status">Loading orders…</p> : recentOrder && recentId ? <Link className="wcm-account-order-preview" href={`/profile/order/${encodeURIComponent(recentId)}`}><span className="wcm-account-tile-icon peach"><Package size={26}/></span><span><strong>Order #{recentOrder.orderNumber ?? recentId}</strong><small>{recentOrder.orderStatus?.status || "View order details"}{recentOrder.purchaseDate ? ` · ${new Date(recentOrder.purchaseDate).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"})}` : ""}</small></span><ChevronRight size={20}/></Link> : ordersCount === 0 ? <div className="wcm-account-empty"><ShoppingBag size={34} strokeWidth={1.4}/><div><strong>Your first handmade find awaits</strong><p>Orders you place will appear here.</p></div><Link className="wcm-account-primary" href="/products">Explore the collection</Link></div> : <p role="status">Order preview unavailable. <button className="wcm-account-textlink" onClick={()=>changeTab("orders")}>View orders</button></p>}</section>
+                        <div className="wcm-account-bottom-grid"><section className="wcm-account-panel"><div className="wcm-account-section-head"><span className="wcm-account-tile-icon butter"><MapPin size={21}/></span><button className="wcm-account-textlink" onClick={()=>changeTab("addresses")}>Manage <ArrowRight size={14}/></button></div><h2>Delivery address</h2>{addressLoading ? <p>Loading addresses…</p> : addressError ? <p>Address details unavailable.</p> : defaultAddress ? <><strong>{defaultAddress.recipientName}</strong><p>{[defaultAddress.addressLine1,defaultAddress.city,defaultAddress.state,defaultAddress.pincode].filter(Boolean).join(", ")}</p></> : <><p>{addresses.length ? "Choose a default address for your deliveries." : "Save an address for a quicker checkout next time."}</p><button className="wcm-account-textlink" onClick={addresses.length ? ()=>changeTab("addresses") : openAddAddress}>{addresses.length ? "Choose default" : "Add an address"} <ArrowRight size={14}/></button></>}</section><section className="wcm-account-panel"><div className="wcm-account-section-head"><span className="wcm-account-tile-icon lavender"><Mail size={21}/></span><button className="wcm-account-textlink" onClick={()=>changeTab("profile")}>Edit <ArrowRight size={14}/></button></div><h2>Personal details</h2><strong>{user.name}</strong><p>{user.email || "No email set"}</p>{user.mobile && <p>{user.mobile}</p>}{user.isEmailVerified && <span className="wcm-account-verified"><CheckCircle size={15}/> Email verified</span>}</section></div>
+                    </> : activeTab !== "orders" ? <div className="wcm-account-view-title"><span className="wcm-account-kicker">MY ACCOUNT / {currentView.label.toUpperCase()}</span><h2>{currentView.label}</h2><p>{currentView.description}</p></div> : null}
 
                     {activeTab === "profile" && user && (
                         <ProfileSection
@@ -564,13 +426,11 @@ export default function ProfilePageAlt(): React.ReactElement {
                     )}
 
                     {activeTab === "security" && (
-                        <PasswordComp
-                            onSubmit={handleChangePassword}
-                            statusMessage={pwMsg}
-                        />
+                        <ProfilePasswordUpdate />
                     )}
 
-                    {activeTab === "addresses" && (
+                    {activeTab === "favourites" && <ProfileFavourites customerId={user.id}/>}
+                    {activeTab === "addresses" && (addressLoading ? <div role="status" className="wcm-account-panel">Loading addresses…</div> : addressError ? <div role="alert" className="wcm-account-panel">Could not load addresses. <button className="wcm-account-textlink" onClick={()=>setRetry(v=>v+1)}>Try again</button></div> : (
                         <ProfileAddresses
                             addresses={addresses.map((a) => ({
                                 id: a.id,
@@ -609,21 +469,23 @@ export default function ProfilePageAlt(): React.ReactElement {
                                 });
                                 setAddrModalOpen(true);
                             }}
+                            onDelete={(id) => {setAddresses(prev=>prev.filter(a=>a.id!==String(id)&&a.serverId!==String(id))); setRetry(v=>v+1);}}
                             onSetDefault={(id) =>
                                 setAddresses((prev) =>
                                     prev.map((p) => ({
                                         ...p,
-                                        isDefault: p.id === String(id),
+                                        isDefault: p.id === String(id) || p.serverId === String(id),
                                     })),
                                 )
                             }
                         />
-                    )}
+                    ))}
 
                     {activeTab === "orders" && (
                         <ProfileOrders apiBase={API_BASE} />
                     )}
-                </main>
+                    </div>
+                </div>}
             </div>
 
             {/* ADDRESS MODALS */}

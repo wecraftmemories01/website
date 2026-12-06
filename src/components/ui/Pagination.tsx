@@ -7,6 +7,7 @@ type Props = {
     totalPages: number;
     onPageChange: (p: number) => void;
     maxVisible?: number;
+    pageHref?: (page: number) => string;
 };
 
 export default function Pagination({
@@ -14,6 +15,7 @@ export default function Pagination({
     totalPages,
     onPageChange,
     maxVisible = 8,
+    pageHref,
 }: Props) {
     const canPrev = page > 1;
     const canNext = page < totalPages;
@@ -35,6 +37,7 @@ export default function Pagination({
         return Array.from({ length: visible }, (_, i) => start + i);
     };
 
+    const PageControl = ({target, disabled, children, className, current}: {target: number; disabled?: boolean; children: React.ReactNode; className: string; current?: "page"}) => pageHref && !disabled ? <a href={pageHref(target)} className={className} aria-current={current} onClick={event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); go(target); } }}>{children}</a> : <button type="button" disabled={disabled} className={className} aria-current={current} onClick={() => go(target)}>{children}</button>;
     const pages = range();
     const firstVisible = pages[0];
     const lastVisible = pages[pages.length - 1];
@@ -46,8 +49,8 @@ export default function Pagination({
                 className="flex items-center justify-between gap-3 md:hidden"
                 aria-label="Pagination"
             >
-                <button
-                    onClick={() => go(page - 1)}
+                <PageControl
+                    target={page - 1}
                     disabled={!canPrev}
                     className={`px-4 py-2 rounded-md text-sm border ${
                         canPrev
@@ -56,14 +59,14 @@ export default function Pagination({
                     }`}
                 >
                     ← Prev
-                </button>
+                </PageControl>
 
                 <span className="text-sm font-medium text-slate-700 whitespace-nowrap">
                     Page {page} of {totalPages}
                 </span>
 
-                <button
-                    onClick={() => go(page + 1)}
+                <PageControl
+                    target={page + 1}
                     disabled={!canNext}
                     className={`px-4 py-2 rounded-md text-sm border ${
                         canNext
@@ -72,7 +75,7 @@ export default function Pagination({
                     }`}
                 >
                     Next →
-                </button>
+                </PageControl>
             </nav>
 
             {/* Desktop Pagination */}
@@ -80,8 +83,8 @@ export default function Pagination({
                 className="hidden md:inline-flex items-center gap-2"
                 aria-label="Pagination"
             >
-                <button
-                    onClick={() => go(page - 1)}
+                <PageControl
+                    target={page - 1}
                     disabled={!canPrev}
                     className={`px-3 py-1 rounded-md text-sm ${
                         canPrev
@@ -90,12 +93,12 @@ export default function Pagination({
                     }`}
                 >
                     Prev
-                </button>
+                </PageControl>
 
                 {firstVisible > 1 && (
                     <>
-                        <button
-                            onClick={() => go(1)}
+                        <PageControl
+                            target={1}
                             className={`px-3 py-1 rounded-md text-sm ${
                                 page === 1
                                     ? "bg-[#065975] text-white"
@@ -103,7 +106,7 @@ export default function Pagination({
                             }`}
                         >
                             1
-                        </button>
+                        </PageControl>
 
                         {firstVisible > 2 && (
                             <span className="px-2 text-sm text-slate-400">
@@ -114,10 +117,10 @@ export default function Pagination({
                 )}
 
                 {pages.map((p) => (
-                    <button
+                    <PageControl
                         key={p}
-                        onClick={() => go(p)}
-                        aria-current={p === page ? "page" : undefined}
+                        target={p}
+                        current={p === page ? "page" : undefined}
                         className={`px-3 py-1 rounded-md text-sm ${
                             p === page
                                 ? "bg-[#065975] text-white"
@@ -125,7 +128,7 @@ export default function Pagination({
                         }`}
                     >
                         {p}
-                    </button>
+                    </PageControl>
                 ))}
 
                 {lastVisible < totalPages && (
@@ -136,8 +139,8 @@ export default function Pagination({
                             </span>
                         )}
 
-                        <button
-                            onClick={() => go(totalPages)}
+                        <PageControl
+                            target={totalPages}
                             className={`px-3 py-1 rounded-md text-sm ${
                                 page === totalPages
                                     ? "bg-[#065975] text-white"
@@ -145,12 +148,12 @@ export default function Pagination({
                             }`}
                         >
                             {totalPages}
-                        </button>
+                        </PageControl>
                     </>
                 )}
 
-                <button
-                    onClick={() => go(page + 1)}
+                <PageControl
+                    target={page + 1}
                     disabled={!canNext}
                     className={`px-3 py-1 rounded-md text-sm ${
                         canNext
@@ -159,7 +162,7 @@ export default function Pagination({
                     }`}
                 >
                     Next
-                </button>
+                </PageControl>
             </nav>
         </>
     );

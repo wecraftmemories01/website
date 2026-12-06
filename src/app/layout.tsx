@@ -1,5 +1,7 @@
+import {StorefrontVisit} from "@/components/StorefrontTrust";
 import "./globals.css";
 import type { Metadata } from "next";
+import { SITE_ORIGIN } from "@/lib/seo";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import AnalyticsConsent from "@/components/AnalyticsConsent";
@@ -17,8 +19,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+    metadataBase: new URL(SITE_ORIGIN),
     title: "We Craft Memories | Handmade Crochet Gifts & Hampers",
-    description: "Cute handmade crochet gifts and handcrafted decor.",
+    description: "Shop handmade crochet gifts, flowers, keychains, hair accessories and curated gift hampers from We Craft Memories in India.",
     manifest: "/manifest.json",
     icons: {
         icon: "/favicon.png",
@@ -38,7 +41,7 @@ export const viewport = {
 
 /** Wide but still comfortably padded shared storefront canvas. */
 const CONTAINER =
-    "w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-12";
+    "wcm-storefront-container w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-12";
 
 export default function RootLayout({
     children,
@@ -54,6 +57,7 @@ export default function RootLayout({
                 className={`${geistSans.variable} ${geistMono.variable} antialiased overflow-x-hidden`}
             >
                 <AuthSessionKeeper />
+                <StorefrontVisit />
                 <PWAInstallPrompt />
 
                 <FavouritesInitializer />
@@ -71,7 +75,7 @@ export default function RootLayout({
                     <Header containerClass={CONTAINER} headerHeight="h-14" />
 
                     <main id="content" className="flex-1">
-                        <div className={`${CONTAINER} py-4 sm:py-6`}>
+                        <div className={`${CONTAINER} py-4 sm:py-7`}>
                             {children}
                         </div>
                     </main>

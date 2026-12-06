@@ -1,4 +1,6 @@
 "use client";
+import CartHelpRequest from "@/components/CartHelpRequest";
+import {DeliveryQuote,ShoppingHelp} from "@/components/StorefrontTrust";
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
@@ -7,7 +9,7 @@ import { useRouter } from "next/navigation";
 import api from "@/services/api";
 import { publicImageUrl } from "@/lib/publicImageUrl";
 import { getStoredAccessToken, getAuth, logout } from "@/lib/auth";
-import MobileCartItem from "@/components/ui/MobileCartItem";
+import { ArrowRight, ChevronDown, Gift, Heart, LockKeyhole, PackageCheck, ShoppingBag, Truck } from "lucide-react";
 import HamperMediaImage from "@/components/HamperMediaImage";
 import DesktopCartItem from "@/components/ui/DesktopCartItem";
 import ProductRecommendations from "@/components/ProductRecommendations";
@@ -442,6 +444,10 @@ export default function ClientCart() {
     const hasUnavailableHamper = hamperLines.some(
         (it) => !it.hamper || it.isAvailable !== true,
     );
+    const quoteDemand = new Map<string,number>();
+    for(const line of activeSellItems){if(line.productId)quoteDemand.set(String(line.productId),(quoteDemand.get(String(line.productId))||0)+Number(line.quantity||1));}
+    for(const line of hamperLines){for(const component of line.hamper?.products||[]){quoteDemand.set(component.productId,(quoteDemand.get(component.productId)||0)+component.quantity*line.quantity);}}
+    const quoteItems=Array.from(quoteDemand,([productId,quantity])=>({productId,quantity}));
     const hasUnsavedGiftMessages = hamperLines.some(line => {
         const draft = giftDrafts[line.hamperId];
         return !!draft && draft.slice(0, line.quantity).some(
@@ -455,6 +461,9 @@ export default function ClientCart() {
         !hasUnavailableHamper &&
         unavailableSellItems.length === 0 &&
         autoMovingIds.length === 0;
+    const checkoutDisabled = !hasItems || savingQuantityIds.length > 0 ||
+        hasUnsavedGiftMessages || savingItemId !== null || saving || deleting;
+    const visibleLineCount = (localCart?.sellItems ?? []).filter(item => item.inUse !== false).length + hamperLines.length;
 
     function redirectToLogin(): void {
         logout("/login");
@@ -1581,71 +1590,12 @@ export default function ClientCart() {
         isAuthenticated: boolean;
     }) {
         return (
-            <div className="max-w-sm mx-auto text-center">
-                <svg
-                    width="180"
-                    height="120"
-                    viewBox="0 0 180 120"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="mx-auto mb-4"
-                >
-                    <rect
-                        x="8"
-                        y="28"
-                        width="164"
-                        height="72"
-                        rx="8"
-                        fill="#F3F4F6"
-                    />
-                    <rect
-                        x="20"
-                        y="40"
-                        width="60"
-                        height="40"
-                        rx="6"
-                        fill="#FFFFFF"
-                    />
-                    <rect
-                        x="92"
-                        y="40"
-                        width="60"
-                        height="40"
-                        rx="6"
-                        fill="#FFFFFF"
-                    />
-                    <circle cx="50" cy="60" r="6" fill="#E5E7EB" />
-                    <circle cx="122" cy="60" r="6" fill="#E5E7EB" />
-                </svg>
-
-                <h3 className="text-lg font-semibold">Your cart is empty</h3>
-
-                <p className="text-sm text-gray-500 mt-2">
-                    When you add items, they’ll show up here. Ready to find
-                    something lovely?
-                </p>
-
-                {/* 👇 SHOW ONLY FOR GUEST USERS */}
-                {!isAuthenticated && (
-                    <p className="text-xs text-gray-400 mt-3">
-                        Login to save your cart across devices
-                    </p>
-                )}
-
-                <div className="mt-4 flex justify-center gap-3">
-                    <a
-                        href="/products"
-                        className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-md shadow"
-                    >
-                        Browse products
-                    </a>
-                    <a
-                        href="/products"
-                        className="inline-flex items-center gap-2 border px-4 py-2 rounded-md"
-                    >
-                        Continue shopping
-                    </a>
-                </div>
+            <div className="wcm-cart-empty">
+                <span className="wcm-cart-empty-icon"><ShoppingBag size={40} strokeWidth={1.5}/></span>
+                <h2>Something lovely awaits.</h2>
+                <p>Your bag is empty. Discover little handmade gifts for the people you love.</p>
+                <Link href="/products" className="site-button-primary">Explore the collection <ArrowRight size={17}/></Link>
+                {!isAuthenticated && <Link href="/login" className="wcm-cart-text-link">Sign in to access your saved items</Link>}
             </div>
         );
     }
@@ -1695,13 +1645,13 @@ export default function ClientCart() {
         !(isAuthenticated && (savedItems.length > 0 || savedLoading || automaticallySavedCount > 0))
     ) {
         return (
-            <div className="p-8">
+            <div className="wcm-cart-empty-wrap">
                 {guestCartNotice && (
                     <p role="status" className="max-w-xl mx-auto mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                         {guestCartNotice}
                     </p>
                 )}
-                <EmptyIllustration isAuthenticated={isAuthenticated} />
+                {error ? <div className="wcm-cart-empty" role="alert"><h2>We couldn’t load your bag.</h2><p>{error}</p><button type="button" className="site-button-primary" onClick={() => {setError(null); if (isAuthenticated) void fetchCart(); else void loadGuestCart();}}>Try again</button></div> : <EmptyIllustration isAuthenticated={isAuthenticated} />}
             </div>
         );
     }
@@ -1733,14 +1683,12 @@ export default function ClientCart() {
                 </div>
             ) : null}
 
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-5 lg:gap-7 items-start pb-24 lg:pb-0">
-                <section className="order-1 lg:order-0 space-y-6 min-w-0">
+            <div className="wcm-cart-layout">
+                <section className="wcm-cart-items">
                     {/* ================= CART ================= */}
-                    <div className="site-card p-4 sm:p-6">
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-semibold">
-                                Items in your cart
-                            </h3>
+                    <div className="wcm-cart-sheet">
+                        <div className="wcm-cart-sheet-header">
+                            <div><h2>Your picks <span>{cartItemsCount}</span></h2><p>Update quantities or save items for later.</p></div>
                             {savingQuantityIds.length > 0 && (
                                 <span
                                     role="status"
@@ -1765,67 +1713,15 @@ export default function ClientCart() {
                             </div>
                         ) : (
                             <>
-                                {/* MOBILE */}
-                                <div className="space-y-4 md:hidden">
-                                    {localCart!
-                                        .sellItems!.filter(
-                                            (it) => it.inUse !== false,
-                                        )
-                                        .map((item) => (
-                                            <MobileCartItem
-                                                key={item._id ?? item.productId}
-                                                item={item}
-                                                outOfStock={isProductUnavailable(item)}
-                                                removeDisabled={
-                                                    saving ||
-                                                    deleting ||
-                                                    autoMovingIds.length > 0
-                                                }
-                                                disabled={
-                                                    isProductUnavailable(item) ||
-                                                    saving ||
-                                                    autoMovingIds.length > 0 ||
-                                                    savingItemId === item._id ||
-                                                    savingQuantityIds.includes(
-                                                        String(item._id),
-                                                    )
-                                                }
-                                                onIncrease={() =>
-                                                    handleQuantityChangeById(
-                                                        item._id,
-                                                        (item.quantity ?? 1) +
-                                                            1,
-                                                    )
-                                                }
-                                                onDecrease={() =>
-                                                    handleQuantityChangeById(
-                                                        item._id,
-                                                        (item.quantity ?? 1) -
-                                                            1,
-                                                    )
-                                                }
-                                                onRemove={() =>
-                                                    openConfirmDialog(item._id)
-                                                }
-                                                onSave={() =>
-                                                    saveForLater(item._id)
-                                                }
-                                                lineTotal={lineTotal(item)}
-                                                formatCurrency={formatCurrency}
-                                            />
-                                        ))}
-                                </div>
-
-                                {/* DESKTOP */}
-                                <div className="hidden md:block bg-white rounded-xl overflow-hidden">
-                                    {localCart!
-                                        .sellItems!.filter(
+                                <div className="wcm-cart-product-list">
+                                    {(localCart?.sellItems ?? []).filter(
                                             (it) => it.inUse !== false,
                                         )
                                         .map((item) => (
                                             <DesktopCartItem
                                                 key={item._id ?? item.productId}
                                                 item={item}
+                                                isAuthenticated={isAuthenticated}
                                                 outOfStock={isProductUnavailable(item)}
                                                 removeDisabled={
                                                     saving ||
@@ -1876,26 +1772,24 @@ export default function ClientCart() {
                             </p>
                         )}
                         {hamperLines.length > 0 && (
-                            <div className="mt-6 space-y-3">
-                                <h4 className="font-semibold text-[#065975]">
-                                    Gift hampers
-                                </h4>
+                            <div className="wcm-cart-hampers">
+                                <h3><Gift size={18}/> Gift hampers</h3>
                                 {hamperLines.map((line) => (
                                     <div
                                         key={line._id}
-                                        className="border border-slate-200 rounded-2xl p-3 sm:p-4 flex flex-row flex-wrap gap-3 sm:gap-4 bg-[#fffaf6]"
+                                        className="wcm-cart-hamper-row"
                                     >
-                                        <div className="relative w-20 h-20 shrink-0 rounded-lg overflow-hidden bg-[#e6f7f9]">
+                                        <div className="wcm-cart-hamper-image">
                                             <HamperMediaImage
                                                 src={line.hamper?.hamperImage}
                                                 alt={
                                                     line.hamper?.hamperName ||
                                                     "Gift hamper"
                                                 }
-                                                sizes="80px"
+                                                sizes="112px"
                                             />
                                         </div>
-                                        <div className="flex-1 min-w-0">
+                                        <div className="wcm-cart-hamper-content">
                                             {line.hamper ? (
                                                 <Link
                                                     href={hamperPath(
@@ -1918,10 +1812,9 @@ export default function ClientCart() {
                                                 )}{" "}
                                                 each
                                             </p>
-                                            <div className="mt-3 rounded-xl border border-[#d7e7e3] bg-[#f6faf9] p-3">
-                                                <p className="text-sm font-bold text-[#173b4a]">
-                                                    {line.quantity > 1 ? "Gift messages — one per hamper" : "Gift message (optional)"}
-                                                </p>
+                                            <details className="wcm-cart-gift-note">
+                                                <summary><Gift size={16}/><span>{line.quantity > 1 ? "Gift messages — one per hamper" : "Gift message (optional)"}{giftDrafts[line.hamperId]?.some((v,i)=>v!==hamperGiftMessages(line)[i]) && <small> · Unsaved changes</small>}</span><ChevronDown size={16}/></summary>
+                                                <div className="wcm-cart-gift-body">
                                                 <p className="mt-1 text-xs text-slate-500">
                                                     {line.quantity > 1
                                                         ? "Sending these to different people? Write a different message for each copy. Leave any blank if no message is needed."
@@ -1959,7 +1852,8 @@ export default function ClientCart() {
                                                         <span className="text-xs text-amber-700">Unsaved changes</span>
                                                     </div>
                                                 )}
-                                            </div>
+                                                </div>
+                                            </details>
                                             {!line.isAvailable && (
                                                 <p className="text-xs text-rose-600 mt-2">
                                                     Currently unavailable in
@@ -1968,7 +1862,7 @@ export default function ClientCart() {
                                                     hamper to checkout.
                                                 </p>
                                             )}
-                                            <div className="mt-3 flex items-center gap-3 flex-wrap">
+                                            <div className="wcm-cart-hamper-controls">
                                                 <button
                                                     aria-label={`Decrease ${line.hamper?.hamperName || "hamper"} quantity`}
                                                     disabled={
@@ -1982,7 +1876,7 @@ export default function ClientCart() {
                                                             line.quantity - 1,
                                                         )
                                                     }
-                                                    className="border rounded px-3 py-1 disabled:opacity-40"
+                                                    className="wcm-cart-qty-button"
                                                 >
                                                     −
                                                 </button>
@@ -2003,7 +1897,7 @@ export default function ClientCart() {
                                                             line.quantity + 1,
                                                         )
                                                     }
-                                                    className="border rounded px-3 py-1 disabled:opacity-40"
+                                                    className="wcm-cart-qty-button"
                                                 >
                                                     +
                                                 </button>
@@ -2021,7 +1915,7 @@ export default function ClientCart() {
                                                 </button>
                                             </div>
                                         </div>
-                                        <div className="font-semibold">
+                                        <div className="wcm-cart-hamper-total">
                                             {currencyINR(
                                                 Number(
                                                     line.hamper?.price || 0,
@@ -2033,40 +1927,17 @@ export default function ClientCart() {
                             </div>
                         )}
                     </div>
-                    {/* Offer complementary handmade products before checkout. */}
-                    <ProductRecommendations
-                        context="cart"
-                        showPopularWhenEmpty={(localCart?.sellHamperItems?.length || 0) > 0}
-                        productIds={(localCart?.sellItems || [])
-                            .filter((item) => item.inUse !== false && item.productId)
-                            .map((item) => String(item.productId))}
-                    />
                 </section>
 
-                <aside className="site-card p-5 sm:p-6 lg:sticky lg:top-28 space-y-5">
-                    {/* Title */}
-                    <h4 className="font-semibold text-lg">Order Summary</h4>
-
-                    {/* Pricing */}
-                    <div className="space-y-2 text-sm">
-                        <div className="flex justify-between">
-                            <span>Items ({cartItemsCount})</span>
-                            <span>{formatCurrency(cartSubtotal)}</span>
-                        </div>
-
-                        <div className="flex justify-between text-gray-500">
-                            <span>Delivery</span>
-                            <span className="text-xs">
-                                Calculated at Checkout
-                            </span>
-                        </div>
-
-                        <div className="border-t pt-2 flex justify-between font-semibold">
-                            <span>Total before delivery</span>
-                            <span>{formatCurrency(cartSubtotal)}</span>
-                        </div>
-                    </div>
-
+                <aside className="wcm-cart-sidebar">
+                    <section className="wcm-cart-summary" aria-label="Order summary">
+                        <div className="wcm-cart-summary-title"><h2>Order summary</h2><ShoppingBag size={21}/></div>
+                        <dl className="wcm-cart-totals">
+                            <div><dt>Items ({cartItemsCount})</dt><dd>{formatCurrency(cartSubtotal)}</dd></div>
+                            <div><dt>Delivery</dt><dd className="wcm-cart-muted">Calculated at checkout</dd></div>
+                        </dl>
+                        <p className="wcm-cart-summary-note">Available coupons and shipping discounts can be applied at checkout.</p>
+                        <div className="wcm-cart-total"><div><span>Subtotal</span><small>Before delivery and checkout discounts</small></div><strong>{formatCurrency(cartSubtotal)}</strong></div>
                     {unavailableSellItems.length > 0 && (
                         <p role="alert" className="text-sm text-amber-700">
                             {autoMovingIds.length > 0
@@ -2084,76 +1955,26 @@ export default function ClientCart() {
                         </p>
                     )}
 
-                    {/* ✅ LOGGED-IN USER */}
-                    {isAuthenticated && (
-                        <button
-                            onClick={() => router.push("/checkout")}
-                            disabled={
-                                !hasItems ||
-                                savingQuantityIds.length > 0 ||
-                                hasUnsavedGiftMessages ||
-                                savingItemId !== null ||
-                                saving ||
-                                deleting
-                            }
-                            className="site-button-primary w-full disabled:opacity-50"
-                        >
-                            Continue to Checkout
-                        </button>
-                    )}
-
-                    {/* ⚠️ SECONDARY (LESS PROMINENT) */}
-                    {!isAuthenticated && (
-                        <button
-                            onClick={() => router.push("/guest_checkout")}
-                            disabled={
-                                !hasItems ||
-                                savingQuantityIds.length > 0 ||
-                                hasUnsavedGiftMessages ||
-                                savingItemId !== null ||
-                                saving ||
-                                deleting
-                            }
-                            className="site-button-primary w-full disabled:opacity-50"
-                        >
-                            Continue as Guest
-                        </button>
-                    )}
-
-                    {/* 🌿 TRUST + BENEFITS */}
-                    <div className="border-t pt-4 space-y-2 text-xs text-gray-600">
-                        <div className="flex items-center gap-2">
-                            <span>🔒</span>
-                            <span>Secure checkout</span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                            <span>🚚</span>
-                            <span>Fast delivery across India</span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                            <span>🎁</span>
-                            <span>Handmade with care</span>
-                        </div>
-                    </div>
-
-                    {/* 🛍 CONTINUE SHOPPING */}
-                    <button
-                        onClick={() => router.push("/products")}
-                        className="w-full text-sm text-emerald-700 hover:underline text-center"
-                    >
-                        ← Continue shopping
+                    <button type="button" onClick={() => router.push(isAuthenticated ? "/checkout" : "/guest_checkout")} disabled={checkoutDisabled} className="site-button-primary wcm-cart-checkout">
+                        <span>{isAuthenticated ? "Continue to checkout" : "Checkout as guest"}</span><ArrowRight size={19}/>
                     </button>
+                    <p className="wcm-cart-secure"><LockKeyhole size={14}/> Secure checkout{!isAuthenticated && " · No account required"}</p>
+                    </section>
+                    <div className="wcm-cart-delivery">
+                    {!hasUnavailableHamper && hamperLines.every(line=>Boolean(line.hamper?.products?.length)) && quoteItems.length>0 && <DeliveryQuote items={quoteItems}/>}
+                    </div>
+                    <details className="wcm-cart-help"><summary>Need a little help? <ChevronDown size={18}/></summary><div className="wcm-cart-help-content">
+                    <ShoppingHelp />
+                    {hasItems&&<CartHelpRequest items={[...activeSellItems.filter(i=>Boolean(i.productId)).map(i=>({kind:'product' as const,itemId:String(i.productId),quantity:Number(i.quantity||1)})),...hamperLines.map(i=>({kind:'hamper' as const,itemId:i.hamperId,quantity:i.quantity}))]}/>}
+                    </div></details>
+                    <div className="wcm-cart-confidence"><span><PackageCheck size={18}/> Carefully packed</span><span><Truck size={18}/> Delivery shown before payment</span></div>
                 </aside>
 
                 {/* ================= SAVED FOR LATER (NOW FIXED POSITION) ================= */}
-                {isAuthenticated && (
-                    <div className="order-3 lg:col-span-1 mt-2 md:mt-4">
+                {isAuthenticated && (savedLoading || savedItems.length > 0) && (
+                    <section className="wcm-cart-saved">
                         <div className="flex items-center justify-between mb-3">
-                            <h3 className="text-md font-semibold text-gray-700">
-                                Saved for later
-                            </h3>
+                            <h2><Heart size={20}/> Saved for later</h2>
                             <div className="text-xs text-gray-400">
                                 {savedLoading
                                     ? "Loading…"
@@ -2161,7 +1982,7 @@ export default function ClientCart() {
                             </div>
                         </div>
 
-                        <div className="bg-white rounded-lg border p-4">
+                        <div className="wcm-cart-saved-list">
                             {savedLoading ? (
                                 <div className="text-sm text-gray-500">
                                     Loading…
@@ -2178,11 +1999,11 @@ export default function ClientCart() {
                                         return (
                                             <li
                                                 key={s._savedId ?? s.id}
-                                                className={`flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 rounded-xl p-2 transition-colors ${
+                                                className={`wcm-cart-saved-row ${
                                                     unavailable ? "bg-slate-100 border border-slate-200" : ""
                                                 }`}
                                             >
-                                                <div className="w-16 h-16 rounded-md overflow-hidden border bg-white">
+                                                <div className="wcm-cart-saved-image">
                                                     <Link
                                                         href={s.productId ? `/products/${s.productId}` : "/products"}
                                                         className="block w-full h-full"
@@ -2235,9 +2056,19 @@ export default function ClientCart() {
                                 </ul>
                             )}
                         </div>
-                    </div>
+                    </section>
                 )}
             </div>
+            {visibleLineCount > 0 && <div className="wcm-cart-recommendations">
+                    {/* Offer complementary handmade products before checkout. */}
+                    <ProductRecommendations
+                        context="cart"
+                        showPopularWhenEmpty={(localCart?.sellHamperItems?.length || 0) > 0}
+                        productIds={(localCart?.sellItems || [])
+                            .filter((item) => item.inUse !== false && item.productId)
+                            .map((item) => String(item.productId))}
+                    />
+            </div>}
 
             <ConfirmModal
                 open={confirmOpen}
