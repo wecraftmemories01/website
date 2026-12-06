@@ -1,9 +1,11 @@
 'use client';
 import {useEffect,useState,useId,useRef} from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {usePathname} from 'next/navigation';
 import {ShieldCheck,Heart,PackageCheck,MessageCircle,Truck,ArrowRight,Star} from 'lucide-react';
 import {storefrontBase,trackStep} from '@/lib/storefront';
+import {RECENT_PRODUCTS_KEY, makeRecentProduct, readRecentProducts, recordRecentProduct, repairRecentProduct, recentImageCandidates, recentProductFromDetails, type RecentProduct} from '@/lib/recentlyViewed';
 type Info={exhibitions:number;stallUnits:number;whatsapp:string;supportEmail:string;supportPhone:string;packagingImage?:string};
 type Review={_id:string;productId:string;source:'stall'|'order';name:string;rating:number;text:string;submittedAt:string;photo?:string;productName?:string;productSlug?:string};
 let infoPromise:Promise<Info|null>|undefined;
@@ -30,4 +32,76 @@ export function VerifiedReviews({productId}:{productId?:string}) {
 }
 export type QuoteItem={productId:string;quantity:number};
 export function DeliveryQuote({items}:{items:QuoteItem[]}){const [pin,setPin]=useState(''),[result,setResult]=useState(''),[busy,setBusy]=useState(false);const fieldId=useId();const signature=JSON.stringify(items);const signatureRef=useRef(signature);signatureRef.current=signature;useEffect(()=>{setResult('');},[signature,pin]);useEffect(()=>{try{setPin(localStorage.getItem('deliveryPincode')||'');}catch{}},[]);async function check(){const requestedPin=pin;const requestedItems=signature;setBusy(true);setResult('');try{const base=(process.env.NEXT_PUBLIC_API_BASE||'').replace(/\/+$/,'');const svc=await fetch(`${base}/logistic_partner/get_pincode_serviceability/${requestedPin}`);const s=await svc.json();if(!svc.ok||s.ack!=='success')throw new Error();if(s.data?.prepaid!==true){if(signatureRef.current===requestedItems)setResult('Prepaid delivery is not confirmed for this PIN. Please contact us.');return;}const response=await fetch(`${base}/logistic_partner/get_delivery_charge_for_guest/${requestedPin}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items})});const data=await response.json();const charge=data.data?.totalCharge;if(!response.ok||data.ack!=='success'||typeof charge!=='number'||!Number.isFinite(charge)||charge<0)throw new Error();if(signatureRef.current===requestedItems)setResult(`Estimated delivery charge: ₹${charge.toLocaleString('en-IN')} for these items to ${requestedPin}. Final charge and any available shipping discounts are confirmed at checkout.`);}catch{if(signatureRef.current===requestedItems)setResult('Unable to calculate delivery right now. Please retry or contact us.');}finally{setBusy(false);}}return <div className="rounded-xl border border-[#d8ebef] p-3 space-y-2" key={signature}><label className="block text-sm font-semibold text-[#173b4a]" htmlFor={fieldId}>Check delivery charges</label><div className="flex gap-2"><input id={fieldId} aria-label="Six digit delivery PIN code" value={pin} disabled={busy} onChange={e=>setPin(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" maxLength={6} placeholder="6-digit PIN code" className="min-w-0 w-full border rounded-lg px-3 py-2 text-sm"/><button type="button" onClick={check} disabled={busy||!(/^[1-9]\d{5}$/.test(pin))||!items.length} className="site-button-primary !px-4 disabled:opacity-50">{busy?'Checking…':'Check'}</button></div><p className="text-xs text-slate-600" role="status">{result||'Check shipping before you place an order.'}</p></div>;}
-export function RecentlyViewed({id,name,slug,image}:{id:string;name:string;slug?:string;image?:string|null}){const [recent,setRecent]=useState<{id:string;name:string;slug:string;image?:string|null}[]>([]);useEffect(()=>{try{const rows=JSON.parse(localStorage.getItem('wcm_recent_products')||'[]');const safe=Array.isArray(rows)?rows.filter(r=>r&&typeof r.id==='string'&&typeof r.name==='string'&&typeof r.slug==='string'&&r.id!==id).slice(0,5):[];setRecent(safe);if(slug)localStorage.setItem('wcm_recent_products',JSON.stringify([{id,name,slug,image},...safe].slice(0,6)));}catch{}},[id,name,slug,image]);if(!recent.length)return null;return <section className="site-card p-5 space-y-3"><h2 className="text-lg font-bold text-[#065975]">Recently viewed</h2><div className="grid grid-cols-2 md:grid-cols-5 gap-3">{recent.map(r=><Link key={r.id} href={`/products/${encodeURIComponent(r.slug)}`} className="group overflow-hidden rounded-xl border border-[#eee5dc] bg-white text-sm text-[#065975] font-semibold"><span className="block aspect-square bg-[#f6f1ea]"><img src={r.image||'/no-image-placeholder.png'} alt="" loading="lazy" className="w-full h-full object-contain" onError={e=>{if(!e.currentTarget.src.endsWith('/no-image-placeholder.png'))e.currentTarget.src='/no-image-placeholder.png';}}/></span><span className="block p-3 break-words">{r.name}</span></Link>)}</div></section>;}
+const RECENT_PLACEHOLDER = '/no-image-placeholder.png';
+
+function RecentProductCard({product}: {product: RecentProduct}) {
+    const [resolved, setResolved] = useState(product);
+    const [failedImages, setFailedImages] = useState<string[]>([]);
+    const [refreshed, setRefreshed] = useState(false);
+    const source = recentImageCandidates(resolved.image, resolved.images).find(url => !failedImages.includes(url));
+    const needsRefresh = !source && !refreshed;
+    const productId = product.id;
+
+    useEffect(() => {
+        // Only repair missing or failed images. Healthy history cards need no API request.
+        if (!needsRefresh) return;
+        const controller = new AbortController();
+        let active = true;
+        const timeout = window.setTimeout(() => controller.abort(), 10000);
+        const base = (process.env.NEXT_PUBLIC_API_BASE || '/v1').replace(/\/+$/, '');
+        void (async () => {
+            try {
+                const response = await fetch(`${base}/product/sell/${encodeURIComponent(productId)}`, {
+                    signal: controller.signal, cache: 'no-store', credentials: 'omit',
+                });
+                if (!response.ok) return;
+                const payload = await response.json();
+                const fresh = payload?.ack === 'success' ? recentProductFromDetails(productId, payload.productData) : null;
+                if (!active || controller.signal.aborted || !fresh) return;
+                setResolved(fresh);
+                try {
+                    const history = readRecentProducts(localStorage.getItem(RECENT_PRODUCTS_KEY));
+                    localStorage.setItem(RECENT_PRODUCTS_KEY, JSON.stringify(repairRecentProduct(history, fresh)));
+                } catch { /* storage can be unavailable; keep rendering the refreshed card */ }
+            } catch { /* keep the card usable when the public API is unavailable */ }
+            finally {
+                window.clearTimeout(timeout);
+                if (active) setRefreshed(true);
+            }
+        })();
+        return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
+    }, [needsRefresh, productId]);
+
+    return <Link href={`/products/${encodeURIComponent(resolved.slug)}`} className="group overflow-hidden rounded-xl border border-[#eee5dc] bg-white text-sm text-[#065975] font-semibold">
+        <span className="relative block aspect-square overflow-hidden bg-[#f6f1ea]">
+            {/* Match the working product cards: fetch API uploads via Next's same-origin
+                optimizer, not a direct cross-origin browser request blocked by Helmet. */}
+            <Image key={source || RECENT_PLACEHOLDER} src={source || RECENT_PLACEHOLDER} alt={resolved.name} fill sizes="(max-width: 767px) 48vw, 20vw" loading="lazy" className="object-contain" onError={() => {
+                if (source) setFailedImages(previous => previous.includes(source) ? previous : [...previous, source]);
+            }}/>
+        </span>
+        <span className="block p-3 break-words">{resolved.name}</span>
+    </Link>;
+}
+
+export function RecentlyViewed({id,name,slug,image,images}:{id:string;name:string;slug?:string;image?:string|null;images?:string[]}) {
+    const [recent, setRecent] = useState<RecentProduct[]>([]);
+    // The gallery array is rebuilt by the detail page on render; use a stable
+    // value dependency so stock/quantity changes do not rewrite history.
+    const galleryKey = JSON.stringify(images || []);
+    useEffect(() => {
+        try {
+            const history = readRecentProducts(localStorage.getItem(RECENT_PRODUCTS_KEY));
+            const current = makeRecentProduct({id, name, slug, image, images: JSON.parse(galleryKey)});
+            setRecent(history.filter(row => row.id !== id).slice(0, 5));
+            localStorage.setItem(RECENT_PRODUCTS_KEY, JSON.stringify(recordRecentProduct(history, current)));
+        } catch { /* browsing remains functional with storage disabled */ }
+    }, [id, name, slug, image, galleryKey]);
+    if (!recent.length) return null;
+    return <section className="site-card p-5 space-y-3">
+        <h2 className="text-lg font-bold text-[#065975]">Recently viewed</h2>
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            {recent.map(product => <RecentProductCard key={product.id} product={product}/>)}
+        </div>
+    </section>;
+}

@@ -515,7 +515,7 @@ export default function ProductClient({ product, initialRecommendations }: { pro
             </section>
             <VerifiedReviews productId={_id}/>
             <section className="wcm-pdp-related" id="product-recommendations"><ProductRecommendations context="product" productId={_id} initial={initialRecommendations}/></section>
-            <RecentlyViewed id={_id} name={productName} slug={product.seoSlug} image={primaryImage}/>
+            <RecentlyViewed id={_id} name={productName} slug={product.seoSlug} image={images[0] || null} images={images}/>
             <dialog ref={dialogRef} className="wcm-pdp-lightbox" aria-label="Enlarged product photographs" onClose={()=>setLightboxOpen(false)} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close();}} onKeyDown={e=>{if(e.key==='ArrowLeft')movePhoto(-1);if(e.key==='ArrowRight')movePhoto(1);}}>
                 <div className="wcm-pdp-lightbox-inner"><button className="wcm-pdp-lightbox-close" type="button" aria-label="Close photo viewer" onClick={()=>dialogRef.current?.close()}><X size={24}/></button>{selectedImage&&lightboxOpen&&<Image src={selectedImage} alt={imageAlt} fill sizes="95vw" className="object-contain"/>}{images.length>1&&<><button type="button" className="wcm-pdp-photo-prev" aria-label="Previous photo" onClick={()=>movePhoto(-1)}><ChevronLeft size={24}/></button><button type="button" className="wcm-pdp-photo-next" aria-label="Next photo" onClick={()=>movePhoto(1)}><ChevronRight size={24}/></button><span className="wcm-pdp-photo-count">{currentIndex+1} / {images.length}</span></>}</div>
             </dialog>
