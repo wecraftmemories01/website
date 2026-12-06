@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type {WebsiteSeoSettings} from "./websiteSeoSettings";
 import { cleanDescription, publicUrl, SITE_ORIGIN } from "./seo";
 import { publicImageUrl } from "./publicImageUrl";
 export const BRAND = "We Craft Memories";
@@ -12,22 +13,22 @@ export function seoImage(value?: string | null): string | undefined {
 export function seoDescription(...values: (string | null | undefined)[]) {
     return values.map(cleanDescription).find(Boolean) || "";
 }
-export function pageMetadata({title,description,path,image,noindex=false}: {title:string;description:string;path:string;image?:string|null;noindex?:boolean}): Metadata {
+export function pageMetadata({title,description,path,image,noindex=false,settings}: {title:string;description:string;path:string;image?:string|null;noindex?:boolean;settings?:WebsiteSeoSettings}): Metadata {
     const url = publicUrl(path);
-    const preview = seoImage(image) || publicUrl("/banner.png");
+    const preview = seoImage(image) || seoImage(settings?.sharingImage) || publicUrl("/banner.png");
     return {title,description,alternates:{canonical:url},robots:{index:!noindex,follow:true},
-        openGraph:{title,description,url,siteName:BRAND,type:"website",locale:"en_IN",images:[{url:preview}]},
+        openGraph:{title,description,url,siteName:settings?.brandName||BRAND,type:"website",locale:"en_IN",images:[{url:preview}]},
         twitter:{card:"summary_large_image",title,description,images:[preview]}};
 }
 export function breadcrumbSchema(items: {name:string;path:string}[]) {
     return {"@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:items.map((item,i)=>({"@type":"ListItem",position:i+1,name:item.name,item:publicUrl(item.path)}))};
 }
-export function productSchema(input: {name:string;description:string;path:string;images:(string|null|undefined)[];sku?:string|number;category?:string;color?:string[];price?:number;available:boolean}) {
+export function productSchema(input: {name:string;description:string;path:string;images:(string|null|undefined)[];sku?:string|number;category?:string;color?:string[];price?:number;available:boolean;brand?:string}) {
     const url=publicUrl(input.path);
     const images=[...new Set(input.images.map(seoImage).filter((v):v is string=>!!v))];
     return {"@context":"https://schema.org","@type":"Product","@id":`${url}#product`,name:input.name,url,
         ...(input.description?{description:input.description}:{}), ...(images.length?{image:images}:{}),
-        ...(input.sku!=null?{sku:String(input.sku)}:{}),brand:{"@type":"Brand",name:BRAND},
+        ...(input.sku!=null?{sku:String(input.sku)}:{}),brand:{"@type":"Brand",name:input.brand||BRAND},
         ...(input.category?{category:input.category}:{}),...(input.color?.length?{color:input.color.join(", ")}:{}),
         ...(typeof input.price==="number"&&Number.isFinite(input.price)&&input.price>0?{offers:{"@type":"Offer",url,price:input.price,priceCurrency:"INR",availability:`https://schema.org/${input.available?"InStock":"OutOfStock"}`,itemCondition:"https://schema.org/NewCondition"}}:{})};
 }
@@ -35,6 +36,11 @@ export const brandSchema = {"@context":"https://schema.org","@graph":[
     {"@type":["Organization","OnlineStore"],"@id":publicUrl("/#organization"),name:BRAND,url:publicUrl("/"),logo:publicUrl("/logo.png"),sameAs:["https://www.instagram.com/wecraftmemories01/","https://in.pinterest.com/wecraftmemories/","https://www.youtube.com/@WeCraftMemories","https://www.facebook.com/profile.php?id=61554979132861"]},
     {"@type":"WebSite","@id":publicUrl("/#website"),name:BRAND,url:publicUrl("/"),inLanguage:"en-IN",publisher:{"@id":publicUrl("/#organization")}}
 ]};
+
+export function configuredBrandSchema(settings: WebsiteSeoSettings) {
+    const org = {"@type":["Organization","OnlineStore"],"@id":publicUrl("/#organization"),name:settings.brandName,url:publicUrl("/"),logo:publicUrl("/logo.png"),sameAs:[settings.instagram,settings.pinterest,settings.youtube,settings.facebook].filter(Boolean),...(settings.businessDescription?{description:settings.businessDescription}:{}),...(settings.contactEmail?{email:settings.contactEmail}:{}),...(settings.contactPhone?{telephone:settings.contactPhone}:{})};
+    return {"@context":"https://schema.org","@graph":[org,{"@type":"WebSite","@id":publicUrl("/#website"),name:settings.brandName,url:publicUrl("/"),inLanguage:"en-IN",publisher:{"@id":publicUrl("/#organization")}}]};
+}
 export function jsonLd(value: unknown) { return JSON.stringify(value).replace(/</g,"\\u003c"); }
 
 export function exhibitionSchema(stall: import("../types/stall").PublicStall, path: string) {

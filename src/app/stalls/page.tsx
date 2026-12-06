@@ -1,14 +1,13 @@
 import { fetchPublicStalls } from "@/lib/stalls";
-import { publicUrl } from "@/lib/seo";
+import { getWebsiteSeo } from "@/lib/websiteSeoSettings";
+import { pageMetadata } from "@/lib/detailSeo";
 import type { Metadata } from "next";
 import StallsClient from "@/components/stalls/StallsClient";
 
-export const metadata: Metadata = {
-    alternates: { canonical: publicUrl("/stalls") },
-    title: "Visit Our Stalls & Pop-Ups | We Craft Memories",
-    description:
-        "Come meet We Craft Memories in person! Discover upcoming, ongoing and past pop-up stalls, locations, timings and handmade products on display.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const settings=await getWebsiteSeo();
+    return pageMetadata({title:`Visit Our Stalls & Pop-Ups | ${settings.brandName}`,description:`Come meet ${settings.brandName} in person! Discover upcoming, ongoing and past pop-up stalls, locations, timings and handmade products on display.`,path:"/stalls",settings});
+}
 
 export const dynamic = "force-dynamic";
 export default async function StallsPage() {

@@ -1,3 +1,4 @@
+import type {WebsiteSeoSettings} from "@/lib/websiteSeoSettings";
 import Link from "next/link";
 import Image from "next/image";
 import { CookieSettingsButton } from "@/components/AnalyticsConsent";
@@ -12,6 +13,7 @@ import {
 interface FooterProps {
     containerClass?: string;
     footerPadding?: string;
+    seoSettings?: WebsiteSeoSettings;
 }
 
 function PinterestIcon({ size = 18 }: { size?: number }) {
@@ -34,7 +36,9 @@ const socialLinkClass =
 
 export default function Footer({
     containerClass = "w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-12",
+    seoSettings,
 }: FooterProps) {
+    const social={instagram:seoSettings?.instagram??"https://www.instagram.com/wecraftmemories01/",pinterest:seoSettings?.pinterest??"https://in.pinterest.com/wecraftmemories/",youtube:seoSettings?.youtube??"https://www.youtube.com/@WeCraftMemories",facebook:seoSettings?.facebook??"https://www.facebook.com/profile.php?id=61554979132861"};
     return (
         <footer className="boutique-footer wcm-footer mt-16 border-t border-[#d8ebef] bg-[#ecf8f9] text-slate-800">
             <div
@@ -44,7 +48,7 @@ export default function Footer({
                     <Link
                         href="/"
                         className="inline-flex items-center gap-3"
-                        aria-label="We Craft Memories home"
+                        aria-label={`${seoSettings?.brandName||"We Craft Memories"} home`}
                     >
                         <Image
                             src="/logo.png"
@@ -67,8 +71,8 @@ export default function Footer({
                             role="group"
                             aria-label="Social media channels"
                         >
-                            <a
-                                href="https://www.instagram.com/wecraftmemories01/"
+                            {social.instagram&&<a
+                                href={social.instagram}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className={socialLinkClass}
@@ -76,25 +80,26 @@ export default function Footer({
                             >
                                 <Instagram size={18} aria-hidden="true" />{" "}
                                 Instagram
-                            </a>
-                            <a
-                                href="https://in.pinterest.com/wecraftmemories/"
+                            </a>}
+                            {social.pinterest&&<a
+                                href={social.pinterest}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className={socialLinkClass}
                                 aria-label="We Craft Memories on Pinterest (opens in a new tab)"
                             >
                                 <PinterestIcon /> Pinterest
-                            </a>
-                            <a
-                                href="https://www.youtube.com/@WeCraftMemories"
+                            </a>}
+                            {social.youtube&&<a
+                                href={social.youtube}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className={socialLinkClass}
                                 aria-label="We Craft Memories on YouTube (opens in a new tab)"
                             >
                                 <Youtube size={19} aria-hidden="true" /> YouTube
-                            </a>
+                            </a>}
+                            {social.facebook&&<a href={social.facebook} target="_blank" rel="noopener noreferrer" className={socialLinkClass}>Facebook</a>}
                         </div>
                     </div>
                 </div>

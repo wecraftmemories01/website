@@ -1,3 +1,4 @@
+import {getWebsiteSeo} from "@/lib/websiteSeoSettings";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { PublicApiError, detailPath } from "@/lib/seo";
@@ -19,11 +20,11 @@ export async function generateMetadata({
     params,
 }: RouteProps): Promise<Metadata> {
     const { stallId } = await params;
-    const stall = await getStall(stallId);
+    const [stall,settings] = await Promise.all([getStall(stallId),getWebsiteSeo()]);
     const slug = stall.slug || stallId;
-    const title = stall.seo?.metaTitle?.trim() || `${stall.name} | We Craft Memories`;
-    const description = seoDescription(stall.seo?.metaDescription,stall.description,[stall.status==="completed"?`Our exhibition at ${stall.name}`:`Visit We Craft Memories at ${stall.name}`,stall.locationName||stall.address,formatStallRange(stall)].filter(Boolean).join(" · "));
-    return pageMetadata({title,description,path:detailPath("stalls",slug),image:stall.products[0]?.image,noindex:stall.seo?.noindex===true});
+    const title = stall.seo?.metaTitle?.trim() || `${stall.name} | ${settings.brandName}`;
+    const description = seoDescription(stall.seo?.metaDescription,stall.description,[stall.status==="completed"?`Our exhibition at ${stall.name}`:`Visit ${settings.brandName} at ${stall.name}`,stall.locationName||stall.address,formatStallRange(stall)].filter(Boolean).join(" · "));
+    return pageMetadata({title,description,path:detailPath("stalls",slug),image:stall.products[0]?.image,noindex:stall.seo?.noindex===true,settings});
 }
 
 export default async function StallDetailPage({

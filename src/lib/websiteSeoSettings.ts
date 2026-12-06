@@ -1,0 +1,8 @@
+import {cache} from 'react';
+import {publicJson} from './seo';
+export type WebsiteSeoSettings={brandName:string;homeTitle:string;homeDescription:string;defaultTitle:string;defaultDescription:string;sharingImage:string;instagram:string;facebook:string;pinterest:string;youtube:string;businessDescription:string;contactEmail:string;contactPhone:string};
+export const defaultWebsiteSeo:WebsiteSeoSettings={brandName:'We Craft Memories',homeTitle:'Handmade Crochet Gifts Online in India | We Craft Memories',homeDescription:'Shop handmade crochet flowers, keychains, gajras, hair accessories, bags and gift hampers at We Craft Memories. Thoughtfully handcrafted gifts in India.',defaultTitle:'We Craft Memories | Handmade Crochet Gifts & Hampers',defaultDescription:'Shop handmade crochet gifts, flowers, keychains, hair accessories and curated gift hampers from We Craft Memories in India.',sharingImage:'/banner.png',instagram:'https://www.instagram.com/wecraftmemories01/',facebook:'https://www.facebook.com/profile.php?id=61554979132861',pinterest:'https://in.pinterest.com/wecraftmemories/',youtube:'https://www.youtube.com/@WeCraftMemories',businessDescription:'',contactEmail:'',contactPhone:''};
+// Cached per server render, with a short shared fetch cache; old API deployments or outages retain working defaults.
+export const getWebsiteSeo=cache(async():Promise<WebsiteSeoSettings>=>{
+ try{const {values}=await publicJson<{values:WebsiteSeoSettings}>('/seo/settings',60);const settings={...defaultWebsiteSeo};for(const k of Object.keys(settings) as (keyof WebsiteSeoSettings)[])if(typeof values?.[k]==='string')settings[k]=values[k];return settings;}catch{return defaultWebsiteSeo;}
+});

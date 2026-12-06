@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { WebsiteSeoSettings } from "./websiteSeoSettings";
 import { plainTextFromHtml } from "./hamperDisplay";
 export const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || "https://wecraftmemories.com").replace(/\/+$/, "");
 export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "http://localhost:3000/v1").replace(/\/+$/, "");
@@ -13,14 +14,15 @@ export const pageNumber = (params: SearchParams) => {
 export const tracking = (key: string) => /^(utm_|gclid$|fbclid$|msclkid$)/i.test(key);
 export const isFiltered = (params: SearchParams) => Object.keys(params).some(key => key !== "page" && !tracking(key));
 export const pagedPath = (path: string, page: number) => page > 1 ? `${path}?page=${page}` : path;
-export function listingMetadata(path: string, title: string, description: string, params: SearchParams): Metadata {
+export function listingMetadata(path: string, title: string, description: string, params: SearchParams, settings?:WebsiteSeoSettings): Metadata {
     const page = pageNumber(params);
     const filtered = isFiltered(params);
     const pageTitle = page > 1 ? `${title} – Page ${page}` : title;
     const canonical = publicUrl(pagedPath(path, filtered ? 1 : page));
+    const image = settings?.sharingImage ? new URL(settings.sharingImage,SITE_ORIGIN).href : publicUrl("/banner.png");
     return { title: pageTitle, description,
-        openGraph: { title: pageTitle, description, url: canonical, siteName: "We Craft Memories", images: [publicUrl("/banner.png")] },
-        twitter: { card: "summary_large_image", title: pageTitle, description, images: [publicUrl("/banner.png")] },
+        openGraph: { title: pageTitle, description, url: canonical, siteName: settings?.brandName||"We Craft Memories", images: [image] },
+        twitter: { card: "summary_large_image", title: pageTitle, description, images: [image] },
         alternates: { canonical: publicUrl(pagedPath(path, filtered ? 1 : page)) },
         ...(filtered ? { robots: { index: false, follow: true } } : {}) };
 }

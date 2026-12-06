@@ -1,3 +1,4 @@
+import {getWebsiteSeo} from "@/lib/websiteSeoSettings";
 import {relatedCollections} from "@/lib/collections";
 import {RelatedCollectionLinks} from "@/components/CollectionCards";
 import "./product-details.css";
@@ -29,11 +30,11 @@ export async function generateMetadata({
 }) {
     const { slug } = await params;
 
-    const product = await fetchProduct(slug);
+    const [product,settings] = await Promise.all([fetchProduct(slug),getWebsiteSeo()]);
 
-    return pageMetadata({title: product.seoMetaTitle?.trim() || `${product.productName} | We Craft Memories`,
-        description:seoDescription(product.seoMetaDescription,product.shortDescription,product.longDescription,`Shop ${product.productName} at We Craft Memories.`),
-        path:detailPath("products", product.seoSlug || product._id || slug),image:product.productImage,noindex:product.seoNoindex===true});
+    return pageMetadata({title: product.seoMetaTitle?.trim() || `${product.productName} | ${settings.brandName}`,
+        description:seoDescription(product.seoMetaDescription,product.shortDescription,product.longDescription,`Shop ${product.productName} at ${settings.brandName}.`),
+        path:detailPath("products", product.seoSlug || product._id || slug),image:product.productImage,noindex:product.seoNoindex===true,settings});
 }
 
 export default async function Page({
@@ -53,7 +54,8 @@ export default async function Page({
     }
 
     const path = detailPath("products", productData.seoSlug || productData._id || slug);
-    const schema = productSchema({name:productData.productName,description:seoDescription(productData.shortDescription,productData.longDescription,productData.seoMetaDescription),path,
+    const settings=await getWebsiteSeo();
+    const schema = productSchema({brand:settings.brandName,name:productData.productName,description:seoDescription(productData.shortDescription,productData.longDescription,productData.seoMetaDescription),path,
         images:[productData.productImage,...(productData.productImages||[]).map((img:{imagePath?:string})=>img.imagePath)],sku:productData.productNumber,
         category:productData.categoryPublicName || productData.categoryName,color:productData.colors,
         price:hasValidSellPrice(productData.salePrice)?Number(productData.salePrice.discountedPrice):undefined,

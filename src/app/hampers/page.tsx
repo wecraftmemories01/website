@@ -1,10 +1,12 @@
+import {getWebsiteSeo} from "@/lib/websiteSeoSettings";
 import { notFound } from "next/navigation";
 import HampersClient from "@/components/HampersClient";
 import type { Hamper } from "@/lib/hampers";
 import { publicJson, listingMetadata, pageNumber, type SearchParams } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({searchParams}: {searchParams: Promise<SearchParams>}) {
-    return listingMetadata("/hampers", "Gift Hampers | We Craft Memories", "Discover curated handmade crochet gift hampers for birthdays and special occasions.", await searchParams);
+    const settings=await getWebsiteSeo();
+    return listingMetadata("/hampers", `Gift Hampers | ${settings.brandName}`, "Discover curated handmade crochet gift hampers for birthdays and special occasions.", await searchParams,settings);
 }
 export default async function HampersPage({searchParams}: {searchParams: Promise<SearchParams>}) {
     const page = pageNumber(await searchParams);

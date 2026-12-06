@@ -1,3 +1,4 @@
+import {getWebsiteSeo} from "@/lib/websiteSeoSettings";
 import {StorefrontVisit} from "@/components/StorefrontTrust";
 import "./globals.css";
 import type { Metadata } from "next";
@@ -18,10 +19,12 @@ const geistMono = Geist_Mono({
     subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+    const settings=await getWebsiteSeo();
+    return {
     metadataBase: new URL(SITE_ORIGIN),
-    title: "We Craft Memories | Handmade Crochet Gifts & Hampers",
-    description: "Shop handmade crochet gifts, flowers, keychains, hair accessories and curated gift hampers from We Craft Memories in India.",
+    title: settings.defaultTitle,
+    description: settings.defaultDescription,
     manifest: "/manifest.json",
     icons: {
         icon: "/favicon.png",
@@ -32,6 +35,7 @@ export const metadata: Metadata = {
         "color-scheme": "light",
     },
 };
+}
 
 export const viewport = {
     width: "device-width",
@@ -43,11 +47,12 @@ export const viewport = {
 const CONTAINER =
     "wcm-storefront-container w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-12";
 
-export default function RootLayout({
+export default async function RootLayout({
     children,
 }: {
     children: React.ReactNode;
 }) {
+    const settings=await getWebsiteSeo();
     return (
         <html lang="en" data-theme="light">
             <head>
@@ -80,7 +85,7 @@ export default function RootLayout({
                         </div>
                     </main>
 
-                    <Footer containerClass={CONTAINER} footerPadding="py-4" />
+                    <Footer containerClass={CONTAINER} footerPadding="py-4" seoSettings={settings} />
                 </div>
 
                 <Toaster

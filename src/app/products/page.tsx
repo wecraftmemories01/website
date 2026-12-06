@@ -1,3 +1,4 @@
+import {getWebsiteSeo} from "@/lib/websiteSeoSettings";
 import { notFound } from "next/navigation";
 import "./catalog.css";
 import { Suspense } from "react"
@@ -13,7 +14,8 @@ import { publicJson, listingMetadata, pageNumber, isFiltered, type SearchParams 
 import type { Product } from "@/types/product";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({searchParams}: {searchParams: Promise<SearchParams>}) {
-    return listingMetadata("/products", metadataDefaults.title, metadataDefaults.description, await searchParams);
+    const settings=await getWebsiteSeo();
+    return listingMetadata("/products", metadataDefaults.title.replace("WeCraftMemories",settings.brandName), metadataDefaults.description.replace("WeCraftMemories",settings.brandName), await searchParams,settings);
 }
 export default async function ProductsPage({searchParams}: {searchParams: Promise<SearchParams>}) {
     const query = await searchParams;
