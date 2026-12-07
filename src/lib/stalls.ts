@@ -25,7 +25,7 @@ export async function fetchPublicStalls(
     );
     if (data.ack !== "success" || !Array.isArray(data.stalls))
         throw new Error("Invalid stall response");
-    return data.stalls.map(withCalendarStatus);
+    return data.stalls.map((stall) => withCalendarStatus(stall));
 }
 
 export async function fetchPublicStall(
@@ -41,36 +41,38 @@ export async function fetchPublicStall(
     return withCalendarStatus(data.stall);
 }
 
-/** Use the venue's local calendar day (India), not UTC or the viewer's timezone.
- * A stall remains ongoing for its full final day even after closing hours.
- * The public API may be cached or calculate statuses in a different timezone. */
-export function withCalendarStatus(stall: PublicStall): PublicStall {
-    const dates = stall.schedule
-        .map((day) => day.date)
-        .filter(isCalendarDate)
-        .sort();
-    const start = isCalendarDate(stall.startDate) ? stall.startDate : dates[0];
-    const end = isCalendarDate(stall.endDate)
-        ? stall.endDate
-        : dates[dates.length - 1];
-    if (!start || !end) return stall;
-
+/** Use the venue's local calendar day, and only dates actually scheduled.
+ * Keep an explicit completed status from the API (admin closure). */
+export function withCalendarStatus(stall: PublicStall, referenceDate = new Date()): PublicStall {
+    const dates = scheduledDates(stall);
+    if (!dates.length) {
+        // A missing schedule is not evidence that a stall is happening today.
+        return stall.status === "ongoing" ? { ...stall, status: "completed" } : stall;
+    }
     const parts = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Kolkata",
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
-    }).formatToParts(new Date());
+    }).formatToParts(referenceDate);
     const get = (key: string) =>
         parts.find((part) => part.type === key)?.value || "";
     const today = `${get("year")}-${get("month")}-${get("day")}`;
     const status: StallStatus =
-        today < start ? "upcoming" : today > end ? "completed" : "ongoing";
-    return { ...stall, status };
+        stall.status === "completed" ? "completed" :
+        dates.includes(today) ? "ongoing" :
+        dates.some((date) => date > today) ? "upcoming" : "completed";
+    return { ...stall, startDate: dates[0], endDate: dates[dates.length - 1], dayCount: dates.length, status };
 }
 
 function isCalendarDate(value: string): boolean {
-    return /^\d{4}-\d{2}-\d{2}$/.test(value || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+function scheduledDates(stall: PublicStall): string[] {
+    return [...new Set((stall.schedule ?? []).map((day) => day.date).filter(isCalendarDate))].sort();
 }
 
 function asUtcDate(date: string) {
@@ -93,10 +95,21 @@ export function formatStallDate(
 }
 
 export function formatStallRange(stall: PublicStall) {
-    if (!stall.startDate || !stall.endDate) return "Dates to be announced";
-    if (stall.startDate === stall.endDate)
-        return formatStallDate(stall.startDate);
-    return `${formatStallDate(stall.startDate)} – ${formatStallDate(stall.endDate)}`;
+    const dates = scheduledDates(stall);
+    if (!dates.length) return "Dates to be announced";
+    // Combine consecutive dates only; never imply the stall runs on gap days.
+    const ranges: { start: string; end: string }[] = [];
+    for (const date of dates) {
+        const previous = ranges[ranges.length - 1];
+        if (previous && asUtcDate(date).getTime() - asUtcDate(previous.end).getTime() === 86_400_000) {
+            previous.end = date;
+        } else {
+            ranges.push({ start: date, end: date });
+        }
+    }
+    return ranges.map(({ start, end }) => start === end
+        ? formatStallDate(start)
+        : `${formatStallDate(start)} – ${formatStallDate(end)}`).join(", ");
 }
 
 export function formatStallTime(value: string) {
