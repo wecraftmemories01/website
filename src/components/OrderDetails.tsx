@@ -1,4 +1,5 @@
 "use client";
+import { financialAmounts } from "@/lib/orderHistory";
 import { publicImageUrl } from "@/lib/publicImageUrl";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -116,6 +117,11 @@ type ApiOrder = {
     isDeliveryChargeRefunded?: boolean;
     deliveryRefundAmount?: number;
     orderTotal?: number;
+    orderSubtotal?: number;
+    totalDiscountAmount?: number;
+    effectiveSubtotalAfterCoupon?: number;
+    originalDeliveryCharge?: number;
+    shippingDiscountAmount?: number;
     purchaseDate?: string;
 
     orderStatusTimeline?: OrderStatusEntry[];
@@ -247,18 +253,7 @@ export default function OrderDetails({
         );
     }, [products, orderHampers]);
 
-    const delivery = Number(order?.quotedDeliveryCharge ?? 0);
-
-    const couponDiscount = Number(
-        order?.coupon?.discountAmount ?? order?.couponAmount ?? 0,
-    );
-
-    const deliverySaved = order?.coupon?.isFreeShipping ? delivery : 0;
-
-    const finalTotal = Number(
-        order?.finalPayableAmount ?? itemsSubtotal + delivery - couponDiscount,
-    );
-
+    const { subtotal, delivery, discount: couponDiscount, shippingSaved: deliverySaved, total: finalTotal, freeShipping } = financialAmounts(order ?? {}, itemsSubtotal);
     const totalSavings = couponDiscount + deliverySaved;
 
     const renderAddress = (a?: AddressSnapshot | null) => {
@@ -773,7 +768,7 @@ export default function OrderDetails({
                                         Items subtotal
                                     </span>
                                     <span className="font-semibold">
-                                        {currency(itemsSubtotal)}
+                                        {currency(subtotal)}
                                     </span>
                                 </div>
                                 {couponDiscount > 0 && (
@@ -796,7 +791,7 @@ export default function OrderDetails({
                                         Delivery
                                     </span>
                                     <span className="font-semibold">
-                                        {order.coupon?.isFreeShipping ? (
+                                        {freeShipping ? (
                                             <span className="text-[#0c7d96]">
                                                 Free
                                             </span>

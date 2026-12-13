@@ -1,4 +1,5 @@
 "use client";
+import { financialAmounts } from "@/lib/orderHistory";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -66,9 +67,13 @@ export type ConfirmationOrder = {
     orderNumber?: string | number;
     purchaseDate?: string;
     orderTotal?: number;
+    orderSubtotal?: number;
+    totalDiscountAmount?: number;
+    effectiveSubtotalAfterCoupon?: number;
+    originalDeliveryCharge?: number;
+    shippingDiscountAmount?: number;
     finalPayableAmount?: number;
     quotedDeliveryCharge?: number;
-    effectiveSubtotalAfterCoupon?: number;
     couponAmount?: number;
     coupon?: {
         code?: string;
@@ -257,20 +262,8 @@ export default function OrderConfirmationView({
                 ),
             0,
         );
-    const subtotal = Number(order.orderTotal ?? itemSubtotal);
-    const discount = Math.max(
-        0,
-        Number(order.coupon?.discountAmount ?? order.couponAmount ?? 0),
-    );
-    const deliveryFree =
-        Boolean(order.coupon?.isFreeShipping) ||
-        Number(order.quotedDeliveryCharge ?? 0) === 0;
-    const payable = Number(
-        order.finalPayableAmount ??
-            subtotal -
-                discount +
-                (deliveryFree ? 0 : Number(order.quotedDeliveryCharge ?? 0)),
-    );
+    const { subtotal, discount, delivery, total: payable } = financialAmounts(order, itemSubtotal);
+    const deliveryFree = delivery === 0;
     const address = order.orderCustomerAddressDetails?.deliveryAddress;
     const addressLines = [
         address?.addressLine1Snapshot,
@@ -702,7 +695,7 @@ export default function OrderConfirmationView({
                                     >
                                         {deliveryFree
                                             ? "Free"
-                                            : money(order.quotedDeliveryCharge)}
+                                            : money(delivery)}
                                     </span>
                                 </div>
                             </div>

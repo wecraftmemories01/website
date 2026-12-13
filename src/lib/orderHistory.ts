@@ -11,7 +11,12 @@ export type HistoryOrder = {
     orderNumber: string | number;
     purchaseDate: string;
     orderStatus?: { status: string; date?: string };
-    orderTotal: number;
+    orderTotal?: number;
+    orderSubtotal?: number;
+    totalDiscountAmount?: number;
+    effectiveSubtotalAfterCoupon?: number;
+    originalDeliveryCharge?: number;
+    shippingDiscountAmount?: number;
     finalPayableAmount?: number;
     quotedDeliveryCharge?: number;
     deliveryRefundAmount?: number;
@@ -35,13 +40,19 @@ export function orderLines(order: HistoryOrder): HistoryLine[] {
     for (const h of order.orderHampersDetails || []) add('hamper', h.hamperId, h.hamperNameSnapshot || 'Gift hamper', h.hamperImage, h.quantity, h.totalPrice ?? num(h.sellPrice)*num(h.quantity));
     return [...map.values()];
 }
+export type OrderFinancialSnapshot = Pick<HistoryOrder, 'orderTotal' | 'orderSubtotal' | 'totalDiscountAmount' | 'effectiveSubtotalAfterCoupon' | 'originalDeliveryCharge' | 'shippingDiscountAmount' | 'finalPayableAmount' | 'quotedDeliveryCharge' | 'coupon' | 'couponAmount'>;
+export function financialAmounts(order: OrderFinancialSnapshot, fallbackSubtotal: number) {
+    const subtotal = num(order.orderSubtotal ?? order.orderTotal ?? fallbackSubtotal);
+    const discount = num(order.totalDiscountAmount ?? order.couponAmount ?? order.coupon?.discountAmount);
+    const freeShipping = Boolean(order.coupon?.isFreeShipping);
+    const modern = order.orderSubtotal != null || order.shippingDiscountAmount != null;
+    const delivery = !modern && freeShipping ? 0 : num(order.quotedDeliveryCharge);
+    const shippingSaved = num(order.shippingDiscountAmount ?? (freeShipping ? Math.max(0, num(order.originalDeliveryCharge ?? order.quotedDeliveryCharge) - delivery) : 0));
+    const total = order.finalPayableAmount == null ? Math.round((Math.max(0, subtotal - discount) + delivery) * 100) / 100 : num(order.finalPayableAmount);
+    return { subtotal, discount, delivery, total, freeShipping: delivery === 0 && freeShipping, shippingSaved };
+}
 export function orderAmounts(order: HistoryOrder, lines = orderLines(order)) {
-    const subtotal = order.orderTotal == null ? lines.reduce((sum,line)=>sum+line.amount,0) : num(order.orderTotal);
-    const delivery = num(order.quotedDeliveryCharge);
-    const discount = num(order.coupon?.discountAmount ?? order.couponAmount);
-    // Keep the stored payable amount authoritative; this is not an outstanding balance.
-    const total = order.finalPayableAmount == null ? Math.round((Math.max(0,subtotal-discount)+(order.coupon?.isFreeShipping?0:delivery))*100)/100 : num(order.finalPayableAmount);
-    return {subtotal, delivery, discount, total, count: lines.reduce((sum,line)=>sum+line.quantity,0), refund:num(order.deliveryRefundAmount), freeShipping: Boolean(order.coupon?.isFreeShipping)};
+    return { ...financialAmounts(order, lines.reduce((sum,line)=>sum+line.amount,0)), count: lines.reduce((sum,line)=>sum+line.quantity,0), refund:num(order.deliveryRefundAmount) };
 }
 export function orderStatus(status?: string) {
     const raw = status?.trim() || '';
