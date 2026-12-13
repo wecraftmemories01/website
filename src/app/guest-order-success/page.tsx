@@ -4,6 +4,7 @@ import { OrderConfirmationState } from "@/components/OrderConfirmationView";
 export const metadata = {
     title: "Order Confirmed | We Craft Memories",
     robots: { index: false, follow: false },
+    referrer: "no-referrer" as const,
 };
 
 export default async function OrderSuccessPage({
@@ -20,7 +21,7 @@ export default async function OrderSuccessPage({
     if (!token) {
         return (
             <OrderConfirmationState
-                message="This guest order link is missing its access token. Please use the link in your confirmation email or contact us for help."
+                message="This guest order link is missing its access token. Use Track Order with your private link or recovery code, or contact us for help."
                 guest
             />
         );

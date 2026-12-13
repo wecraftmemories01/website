@@ -97,6 +97,8 @@ export default function CheckoutPanel({
         mobile: "",
     });
 
+    const [whatsappUpdates,setWhatsappUpdates] = useState(false);
+    const [emailUpdates,setEmailUpdates] = useState(true);
     const [billingSame, setBillingSame] = useState(true);
 
     const [billingForm, setBillingForm] = useState<Address>({
@@ -581,14 +583,16 @@ export default function CheckoutPanel({
                         "Content-Type": "application/json",
                     };
 
-                    const res = await fetch(verifyUrl, {
-                        method: "POST",
-                        headers,
-                        body: JSON.stringify(payload),
-                    });
-
-                    const body = await safeJson(res);
-                    console.log("VERIFY RESPONSE:", body);
+                    // Retry the verification request only, never initiate another charge.
+                    const verify = () => fetch(verifyUrl, {method:"POST",headers,body:JSON.stringify(payload)});
+                    let res: Response;
+                    try { res = await verify(); } catch { res = await verify(); }
+                    let body = await safeJson(res);
+                    if (res.status === 409 && body?.code === "verification_pending") {
+                        await new Promise(resolve=>setTimeout(resolve,1200));
+                        res = await verify(); body = await safeJson(res);
+                    }
+                    // Never log private confirmation or tracking tokens.
 
                     if (
                         res.ok &&
@@ -628,7 +632,7 @@ export default function CheckoutPanel({
 
                         void closeCartHelp();
                             trackStep("purchase", {transaction_id:String(body?.orderId||orderId||razorpayOrder.id||''),currency:"INR",value:Number(razorpayOrder.amount||0)/100,items:cart.map(i=>({item_id:i.id,quantity:i.qty,price:i.price}))});
-                        if(typeof body?.trackingToken==='string'){try{sessionStorage.setItem('wcm_guest_tracking',JSON.stringify({confirmation:body?.guestToken||body?.token,tracking:body.trackingToken}));}catch{}}
+                        if(typeof body?.trackingToken==='string'){try{sessionStorage.setItem('wcm_guest_tracking',JSON.stringify({confirmation:body?.guestToken||body?.token,tracking:body.trackingToken,code:body.recoveryCode,orderNumber:body.orderNumber??body.orderId}));}catch{}}
                         const guestToken = body?.guestToken || body?.token;
 
                         if (guestToken) {
@@ -1104,6 +1108,8 @@ export default function CheckoutPanel({
                 name: guestInfo.name,
                 email: guestInfo.email,
                 mobile: guestInfo.mobile,
+                guestWhatsAppOptIn: whatsappUpdates,
+                guestEmailOptIn: !!guestInfo.email.trim() && emailUpdates,
 
                 // DELIVERY
                 recipientName: guestInfo.name,
@@ -1192,7 +1198,7 @@ export default function CheckoutPanel({
                 // Include it when returned by the API, just as in the Razorpay flow.
                 const confirmationToken = json?.guestToken ?? json?.token ?? json?.data?.guestToken ?? json?.data?.token;
                 if(json?.isFreeOrder){void closeCartHelp();trackStep('purchase',{transaction_id:String(json.orderId||''),currency:'INR',value:0});}
-                if(confirmationToken&&typeof json?.trackingToken==='string'){try{sessionStorage.setItem('wcm_guest_tracking',JSON.stringify({confirmation:confirmationToken,tracking:json.trackingToken}));}catch{}}
+                if(confirmationToken&&typeof json?.trackingToken==='string'){try{sessionStorage.setItem('wcm_guest_tracking',JSON.stringify({confirmation:confirmationToken,tracking:json.trackingToken,code:json.recoveryCode,orderNumber:json.orderId}));}catch{}}
                 router.replace(confirmationToken
                     ? `/guest-order-success?token=${encodeURIComponent(String(confirmationToken))}`
                     : `/guest-order-success`);
@@ -1522,6 +1528,12 @@ export default function CheckoutPanel({
                                     )}
                                 </div>
                             </div>
+                            <fieldset className="rounded-xl border border-[#d8ebef] p-4 space-y-3">
+                                <legend className="px-2 text-sm font-semibold">Order communication (optional)</legend>
+                                <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" checked={whatsappUpdates} onChange={e=>setWhatsappUpdates(e.target.checked)}/><span><strong>Receive order updates via WhatsApp</strong><span className="block text-xs text-slate-600 mt-1">After checkout, save your order to your own WhatsApp. Our team may also send order-related updates manually.</span></span></label>
+                                <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" disabled={!guestInfo.email.trim()} checked={!!guestInfo.email.trim()&&emailUpdates} onChange={e=>setEmailUpdates(e.target.checked)}/><span>Receive order confirmation by email <span className="block text-xs text-slate-600 mt-1">Optional. A valid email is required for email delivery.</span></span></label>
+                                <p className="text-xs text-slate-500">You can track your order even without email or WhatsApp. These preferences are for this order only, not marketing.</p>
+                            </fieldset>
                             <div>
                                 <h2 className="text-lg font-semibold">
                                     <span className="wcm-checkout-step">2</span> Delivery address

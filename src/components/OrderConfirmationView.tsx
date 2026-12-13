@@ -1,7 +1,7 @@
 "use client";
 import { financialAmounts } from "@/lib/orderHistory";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import HamperMediaImage from "@/components/HamperMediaImage";
 import {
@@ -171,18 +171,20 @@ export function OrderConfirmationState({
     message,
     loading = false,
     guest = false,
+    guestAccess,
 }: {
     message?: string;
     loading?: boolean;
     guest?: boolean;
+    guestAccess?: ReactNode;
 }) {
     return (
         <div
-            className="mx-auto flex min-h-[54vh] max-w-xl items-center justify-center px-3 py-12"
+            className="mx-auto flex min-h-[54vh] w-full max-w-3xl flex-col items-center justify-center gap-5 py-8 sm:py-12"
             role="status"
             aria-live="polite"
         >
-            <div className={`${card} w-full px-6 py-12 text-center sm:px-10`}>
+            <div className={`${card} w-full max-w-xl px-6 py-12 text-center sm:px-10`}>
                 <div className="mx-auto grid h-18 w-18 place-items-center rounded-[24px] bg-[#e6f7f9] text-[#065975]">
                     {loading ? (
                         <Package
@@ -219,17 +221,20 @@ export function OrderConfirmationState({
                     </div>
                 )}
             </div>
+            {!loading && guest && guestAccess && <div className="w-full">{guestAccess}</div>}
         </div>
     );
 }
 
-/** Pure presentation shared by signed-in and guest orders. Never displays guest access tokens. */
+/** Shared confirmation layout; guest access is provided only by the guest client. */
 export default function OrderConfirmationView({
     order,
     guest = false,
+    guestAccess,
 }: {
     order: ConfirmationOrder;
     guest?: boolean;
+    guestAccess?: ReactNode;
 }) {
     const [feedback, setFeedback] = useState("");
     const reference = String(
@@ -311,7 +316,7 @@ export default function OrderConfirmationView({
     }
 
     return (
-        <div className="mx-auto w-full max-w-[1160px] pb-8 pt-1 sm:pb-12 sm:pt-4">
+        <div className="w-full min-w-0 pb-8 pt-1 sm:pb-12 sm:pt-4">
             <div className="mb-4 flex flex-wrap items-center gap-2 px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#6c8977] sm:mb-6">
                 <span>We Craft Memories</span>
                 <span className="text-[#aec6b5]">/</span>
@@ -327,7 +332,7 @@ export default function OrderConfirmationView({
                     aria-hidden="true"
                     className="pointer-events-none absolute -bottom-28 right-[23%] h-56 w-56 rounded-full bg-[#87b99b]/10 blur-3xl"
                 />
-                <div className="relative z-10 max-w-[675px]">
+                <div className="relative z-10 max-w-[675px] lg:max-w-[calc(100%_-_260px)] xl:max-w-[675px]">
                     <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#e1f5e5] sm:text-[11px]">
                         <CheckCircle2 aria-hidden="true" className="h-4 w-4" />{" "}
                         Order received
@@ -412,8 +417,9 @@ export default function OrderConfirmationView({
                 </div>
             </div>
 
-            <div className="mt-5 grid min-w-0 gap-5 sm:mt-8 sm:gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(310px,1fr)] lg:items-start">
+            <div className="mt-5 grid min-w-0 gap-5 sm:mt-8 sm:gap-6 lg:grid-cols-[minmax(0,1.8fr)_minmax(300px,1fr)] xl:grid-cols-[minmax(0,1.95fr)_minmax(340px,1fr)] lg:items-start">
                 <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+                    {guest && guestAccess}
                     <section className={`${card} px-5 py-6 sm:p-7`}>
                         <SectionTitle
                             icon={Sparkles}

@@ -20,7 +20,7 @@ export default function GuestOrderFailedClient() {
                     </div>
                     <div className="text-center">
                         <h2 className="text-2xl md:text-3xl font-extrabold text-rose-600">
-                            We couldn't place your order
+                            We couldn't confirm your order
                         </h2>
                         <p className="text-sm text-slate-500 mt-1">
                             Something went wrong — don't worry, we'll help you
@@ -78,6 +78,7 @@ export default function GuestOrderFailedClient() {
                         </button> */}
                     </div>
 
+                    <button type="button" onClick={()=>router.push("/track-order")} className="mt-4 w-full border rounded-xl px-4 py-3 font-semibold text-[#065975]">Track order or request private link</button>
                     <div className="mt-5 text-xs text-slate-400">
                         <div className="flex items-start gap-3">
                             <div className="w-2.5 h-2.5 rounded-full bg-rose-200 mt-2" />
@@ -91,11 +92,10 @@ export default function GuestOrderFailedClient() {
                                         transaction status.
                                     </li>
                                     <li>
-                                        Try using a different payment method.
+                                        If no payment was deducted, you can try checkout again.
                                     </li>
                                     <li>
-                                        If the amount was deducted, contact
-                                        support with the reference id above.
+                                        If the amount was deducted, do not pay again. Check your order using the tracking link or contact support.
                                     </li>
                                 </ul>
                             </div>
