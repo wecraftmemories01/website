@@ -30,8 +30,10 @@ const DEFAULT_PHOTOS: GalleryImage[] = Array.from({ length: 8 }, (_, i) => ({
 
 export default function HomeGallery({
     items = DEFAULT_PHOTOS,
+    compact = false,
 }: {
     items?: GalleryImage[];
+    compact?: boolean;
 }) {
     const [expanded, setExpanded] = useState(false);
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -66,8 +68,8 @@ export default function HomeGallery({
     if (!photos.length) return null;
 
     return (
-        <section aria-label="Our work photo gallery">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
+        <section aria-label="Our work photo gallery" className={compact?"home-v256-gallery":""}>
+            {compact?<div className="home-v256-gallery-heading"><div><h3>Snapshots from our exhibitions</h3><p>Real photographs from our stalls and pop-ups.</p></div><span>{photos.length} photos</span></div>:<div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
                 <div>
                     <span className="mb-2 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-[#c04753]">
                         <Camera size={16} /> In real life
@@ -82,7 +84,7 @@ export default function HomeGallery({
                 <span className="rounded-full border border-[#dce9dd] bg-white px-4 py-2 text-xs font-bold text-[#52715c]">
                     {photos.length} photos
                 </span>
-            </div>
+            </div>}
             <div className="wcm-gallery-grid grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
                 {visible.map((photo, index) => (
                     <motion.button
@@ -90,7 +92,7 @@ export default function HomeGallery({
                         key={photo.id}
                         aria-label={`View gallery photo ${index + 1}: ${photo.alt}`}
                         onClick={() => setActiveIndex(index)}
-                        initial={reduceMotion ? false : { opacity: 0, y: 15 }}
+                        initial={compact || reduceMotion ? false : { opacity: 0, y: 15 }}
                         whileInView={{ opacity: 1, y: 0 }}
                         viewport={{ once: true }}
                         transition={{
@@ -108,11 +110,11 @@ export default function HomeGallery({
                             }
                             className="object-cover transition-transform duration-500 group-hover:scale-[1.055] motion-reduce:transform-none"
                         />
-                        <span
+                        {!compact&&<span
                             aria-hidden="true"
                             className="absolute inset-0 bg-gradient-to-t from-[#0d271f]/70 via-transparent to-transparent opacity-75 transition-opacity group-hover:opacity-100"
-                        />
-                        {index === 0 && (
+                        />}
+                        {!compact && index === 0 && (
                             <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-[#255744] sm:left-6 sm:top-6">
                                 From our community
                             </span>
@@ -131,6 +133,7 @@ export default function HomeGallery({
                 <div className="mt-6 flex justify-center">
                     <button
                         type="button"
+                        aria-expanded={expanded}
                         onClick={() => setExpanded((value) => !value)}
                         className="site-button-outline !min-h-11"
                     >
@@ -145,9 +148,9 @@ export default function HomeGallery({
                     </button>
                 </div>
             )}
-            <p className="mt-5 text-center text-xs font-medium text-[#6c8271]">
+            {!compact&&<p className="mt-5 text-center text-xs font-medium text-[#6c8271]">
                 Real stalls. Real craft. Real moments together.
-            </p>
+            </p>}
             <AnimatePresence>
                 {activeIndex !== null && photos[activeIndex] && (
                     <motion.div

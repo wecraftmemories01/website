@@ -4,9 +4,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.join(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
-test('hero reuses supplied artwork and never hides it on mobile',()=>{
+test('hero uses live catalogue imagery and real exhibition fallback on mobile',()=>{
  const hero=read('src/components/HeroClient.tsx');const css=read('src/app/globals.css');
- assert.match(hero,/src="\/boutique-hero\.webp"/);assert.ok(fs.existsSync(path.join(root,'public/boutique-hero.webp')));assert.doesNotMatch(hero,/hidden min-/);
+ assert.match(hero,/src="\/images\/stall_nov_2025\/stall-3\.jpeg"/);assert.ok(fs.existsSync(path.join(root,'public/images/stall_nov_2025/stall-3.jpeg')));assert.match(hero,/slide.image/);assert.doesNotMatch(hero,/hidden min-/);
  assert.match(css,/\.boutique-hero \{ grid-template-columns: 1fr;/);assert.match(css,/\.boutique-hero-art \{ min-height: 0; aspect-ratio:/);
 });
 test('header retains cart and auth synchronization, direct search, tracking and mobile navigation',()=>{
@@ -20,7 +20,7 @@ test('gift finder and real categories use the existing filter contract',()=>{
  const listing=read('src/components/ProductsClient.tsx');assert.match(listing,/searchParams\.get\("max"\)/);assert.match(listing,/searchParams\.get\("category"\)/);assert.match(listing,/searchParams\.get\("stock"\)/);
 });
 test('redesign preserves real review, credibility and support modules',()=>{
- const home=read('src/components/HomePageClient.tsx');for(const marker of ['<VerifiedReviews','<Credibility','<HomeGallery','<PackagingPreview','<ShoppingHelp','<HomeHamperGrid','<HomeProductGrid'])assert.ok(home.includes(marker),marker);
+ const home=read('src/components/HomePageClient.tsx');for(const marker of ['<VerifiedReviews','<Credibility','<HomeGallery','<HomeAssistance','<HomeHamperGrid','<HomeProductGrid'])assert.ok(home.includes(marker),marker);
  assert.doesNotMatch(home,/1,000\+|4\.9 average|Verified Buyer/);
 });
 test('product purchase guards, guest cart and analytics remain present',()=>{

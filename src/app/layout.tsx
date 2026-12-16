@@ -11,6 +11,7 @@ import AuthSessionKeeper from "@/components/AuthSessionKeeper";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
 import PWAInstallPrompt from "@/components/PWAInstallPrompt";
+import {StorefrontOnly,PreviewChrome} from "@/components/PreviewAware";
 import FavouritesInitializer from "@/components/ui/FavouritesInitializer";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -61,11 +62,11 @@ export default async function RootLayout({
             <body
                 className={`${geistSans.variable} ${geistMono.variable} antialiased overflow-x-hidden`}
             >
-                <AuthSessionKeeper />
+                <StorefrontOnly><AuthSessionKeeper />
                 <StorefrontVisit />
                 <PWAInstallPrompt />
 
-                <FavouritesInitializer />
+                <FavouritesInitializer /></StorefrontOnly>
 
                 {/* accessibility skip link */}
                 <a
@@ -77,7 +78,7 @@ export default async function RootLayout({
 
                 <div className="min-h-screen flex flex-col">
                     {/* pass the same container class so header, main and footer align */}
-                    <Header containerClass={CONTAINER} headerHeight="h-14" />
+                    <PreviewChrome><Header containerClass={CONTAINER} headerHeight="h-14" /></PreviewChrome>
 
                     <main id="content" className="flex-1">
                         <div className={`${CONTAINER} py-4 sm:py-7`}>
@@ -85,7 +86,7 @@ export default async function RootLayout({
                         </div>
                     </main>
 
-                    <Footer containerClass={CONTAINER} footerPadding="py-4" seoSettings={settings} />
+                    <PreviewChrome><Footer containerClass={CONTAINER} footerPadding="py-4" seoSettings={settings} /></PreviewChrome>
                 </div>
 
                 <Toaster
@@ -100,12 +101,12 @@ export default async function RootLayout({
                     }}
                 />
 
-                <AnalyticsConsent gaId={process.env.NEXT_PUBLIC_GA_ID} />
+                <StorefrontOnly><AnalyticsConsent gaId={process.env.NEXT_PUBLIC_GA_ID} /></StorefrontOnly>
 
                 <script
                     dangerouslySetInnerHTML={{
                         __html: `
-                        if ('serviceWorker' in navigator) {
+                        if (location.pathname !== '/homepage-preview' && 'serviceWorker' in navigator) {
                             window.addEventListener('load', function () {
                             navigator.serviceWorker.register('/sw.js');
                             });

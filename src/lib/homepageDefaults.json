@@ -1,0 +1,99 @@
+{
+  "heroKicker": "A little handmade magic",
+  "heroTitle": "Little gifts. Beautiful memories.",
+  "heroDescription": "Discover handmade crochet flowers, charms, accessories and thoughtful gift hampers, made for the people and moments that matter.",
+  "heroButton": "Explore our collection",
+  "heroImage": "",
+  "mobileHeroImage": "",
+  "storyTitle": "Made by hand. Given with heart.",
+  "storyDescription": "Every little creation is a celebration of colour, patience and the joy of making something by hand. Find a thoughtful gift that feels as special as the person receiving it.",
+  "storyImage": "",
+  "hamperTitle": "Happiness, wrapped with love.",
+  "hamperDescription": "Thoughtfully curated handmade gifts for the moments you want to make a little more special.",
+  "hamperImage": "",
+  "assistanceTitle": "Not sure what to gift?",
+  "assistanceDescription": "Tell us the occasion, your budget and who you are shopping for. We would love to help you find something beautiful.",
+  "sections": [
+    {
+      "id": "categories",
+      "enabled": true
+    },
+    {
+      "id": "products",
+      "enabled": true
+    },
+    {
+      "id": "occasions",
+      "enabled": true
+    },
+    {
+      "id": "hampers",
+      "enabled": true
+    },
+    {
+      "id": "budget",
+      "enabled": true
+    },
+    {
+      "id": "collections",
+      "enabled": true
+    },
+    {
+      "id": "story",
+      "enabled": true
+    },
+    {
+      "id": "reviews",
+      "enabled": true
+    },
+    {
+      "id": "exhibitions",
+      "enabled": true
+    },
+    {
+      "id": "journal",
+      "enabled": true
+    },
+    {
+      "id": "assistance",
+      "enabled": true
+    }
+  ],
+  "categories": [],
+  "featuredProductIds": [],
+  "occasions": [
+    {
+      "title": "Birthday surprises",
+      "query": "Birthday",
+      "collectionSlug": "",
+      "image": ""
+    },
+    {
+      "title": "Anniversary gifts",
+      "query": "Anniversary",
+      "collectionSlug": "",
+      "image": ""
+    },
+    {
+      "title": "Return gifts",
+      "query": "Return gift",
+      "collectionSlug": "",
+      "image": ""
+    },
+    {
+      "title": "Festive celebrations",
+      "query": "Festive",
+      "collectionSlug": "",
+      "image": ""
+    }
+  ],
+  "promotion": {
+    "title": "",
+    "description": "",
+    "image": "",
+    "collectionSlug": "",
+    "startsAt": "",
+    "endsAt": ""
+  },
+  "heroProductIds": []
+}

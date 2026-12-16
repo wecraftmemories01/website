@@ -2,7 +2,7 @@
 import {trackStep} from "@/lib/storefront";
 import { publicImageUrl } from "@/lib/publicImageUrl";
 
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -70,6 +70,7 @@ export default function ProductCardClient({
     initialAdded = false,
 }: Props) {
     const router = useRouter();
+    const preview = usePathname() === "/homepage-preview";
 
     const [added, setAdded] = useState<boolean>(initialAdded);
     const [wish, setWish] = useState(false);
@@ -86,7 +87,7 @@ export default function ProductCardClient({
 
     // 🔑 Cart sync effect — keeps "Add / Added" correct on Home, Shop & refresh
     useEffect(() => {
-        if (typeof window === "undefined") return;
+        if (preview || typeof window === "undefined") return;
 
         const syncFromCart = () => {
             try {
@@ -114,10 +115,11 @@ export default function ProductCardClient({
             window.removeEventListener("cartHydrated", syncFromCart);
             window.removeEventListener("authChanged", syncFromCart);
         };
-    }, [product._id]);
+    }, [product._id, preview]);
 
     useEffect(() => {
         setMounted(true);
+        if (preview) return;
         // initialize client once
         favouritesClient.init();
 
@@ -137,7 +139,7 @@ export default function ProductCardClient({
         return () => {
             favouritesClient.unsubscribe(onChange);
         };
-    }, [product._id]);
+    }, [product._id, preview]);
 
     const imageUrl = useMemo(() => {
         if (imgError) return PLACEHOLDER;

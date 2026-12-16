@@ -1,27 +1,35 @@
-import Link from "next/link";
-import { ArrowUpRight, Flower2, Gift, Heart, Sparkles, Wallet } from "lucide-react";
+import Link from 'next/link';
+import {ArrowRight,ArrowUpRight} from 'lucide-react';
+import type {Collection} from '@/lib/collections';
+import type {HomepageSettings,HomeCategory} from '@/lib/homepage';
+import HamperMediaImage from './HamperMediaImage';
 
-const shortcuts = [
-    { label: "Little gifts", detail: "Under ₹199", href: "/products?max=199", icon: Heart, tone: "peach" },
-    { label: "Everyday joy", detail: "Under ₹499", href: "/products?max=499", icon: Flower2, tone: "yellow" },
-    { label: "Something special", detail: "Under ₹999", href: "/products?max=999", icon: Sparkles, tone: "lilac" },
-    { label: "Beautiful bundles", detail: "Gift hampers", href: "/hampers", icon: Gift, tone: "mint" },
-];
-const occasions = ["Birthday", "Anniversary", "Return gift", "Thank you"];
-
-export default function BoutiqueDiscovery() {
-    return <section className="boutique-discovery" aria-labelledby="gift-finder-title">
-        <div className="boutique-section-heading">
-            <div><span className="boutique-kicker"><Wallet size={15}/> THE GIFT FINDER</span><h2 id="gift-finder-title" className="site-section-title">Thoughtful gifts, any budget.</h2></div>
-            <Link href="/products?stock=1" className="boutique-inline-link">Shop available gifts <ArrowUpRight size={17}/></Link>
+const budgets=[{price:'₹199',href:'/products?max=199&stock=1'},{price:'₹499',href:'/products?max=499&stock=1'},{price:'₹999',href:'/products?max=999&stock=1'},{price:'₹1,499',href:'/products?max=1499&stock=1'}];
+export function HomeOccasions({occasions,collections,categories=[]}:{occasions:HomepageSettings['occasions'];collections:Collection[];categories?:HomeCategory[]}){
+    if(!occasions.length)return null;
+    const options=occasions.map(o=>{
+        const term=o.query.trim().toLowerCase();
+        const collection=collections.find(c=>c.slug===o.collectionSlug)||collections.find(c=>term&&c.count>0&&c.name.toLowerCase().includes(term));
+        return {...o,collection,href:collection?`/collections/${encodeURIComponent(collection.slug)}`:`/products?q=${encodeURIComponent(o.query)}&stock=1`,photo:o.image||collection?.image};
+    });
+    const featured=options.find(o=>o.photo);
+    const category=categories.find(c=>c.image&&/gift|basket|hamper/i.test(c.name))||categories.find(c=>c.image&&/flower|bouquet/i.test(c.name))||categories.find(c=>c.image);
+    const image=featured?.photo||category?.image;
+    return <section className={`home-v255-occasion ${image?'has-image':''}`} aria-labelledby="home-occasion-title">
+        <div className="home-v255-occasion-intro">
+            <span className="boutique-kicker">THE GIFT GUIDE</span>
+            <h2 className="site-section-title" id="home-occasion-title">Make their day.</h2>
+            <p>Birthdays, milestones or just because. Find a handmade gift for the moments that matter.</p>
+            {image&&<div className="home-v255-occasion-photo"><HamperMediaImage src={image} alt={featured?.title||category?.name||'Handmade crochet gift'} sizes="(max-width:767px) 92vw, 35vw" className="object-contain"/></div>}
         </div>
-        <div className="boutique-budget-grid">
-            {shortcuts.map(({label,detail,href,icon:Icon,tone})=><Link key={href} href={href} className={`boutique-budget-card tone-${tone}`}>
-                <span className="boutique-budget-icon"><Icon size={27} strokeWidth={1.7}/></span>
-                <span className="boutique-budget-text"><span>{label}</span><strong>{detail}</strong></span>
-                <ArrowUpRight size={19} className="boutique-budget-arrow"/>
+        <div className="home-v255-occasion-options">
+            <h3>Shop by occasion</h3>
+            {options.map((o,i)=><Link key={`${o.title}-${i}`} href={o.href} className="home-v255-occasion-link">
+                {o.photo&&<span className="home-v255-occasion-thumb"><HamperMediaImage src={o.photo} alt="" sizes="72px" className="object-contain"/></span>}
+                <span><strong>{o.title}</strong><small>{o.collection?'Explore the collection':'Browse matching gifts'}</small></span><ArrowRight size={21} aria-hidden="true"/>
             </Link>)}
+            <Link href="/products?stock=1" className="boutique-inline-link">See all handmade gifts <ArrowUpRight size={17} aria-hidden="true"/></Link>
         </div>
-        <div className="boutique-occasion-row"><span>Shopping for an occasion?</span><div>{occasions.map(term=><Link key={term} href={`/products?q=${encodeURIComponent(term)}`} title={`Search our products and tags for ${term.toLowerCase()}`}>{term}<ArrowUpRight size={13}/></Link>)}</div></div>
     </section>;
 }
+export default function BoutiqueDiscovery(){return <section className="home-v255-budget" aria-labelledby="home-budget-title"><div><h2 id="home-budget-title" className="site-section-title">Thoughtful gifts, any budget.</h2><p>Shop by the amount you want to spend.</p></div><div className="home-v255-budget-links">{budgets.map(b=><Link href={b.href} key={b.href}>Under {b.price}<ArrowUpRight size={16} aria-hidden="true"/></Link>)}</div></section>}

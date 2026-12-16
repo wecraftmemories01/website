@@ -38,7 +38,9 @@ export default function Header({
     containerClass = "w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-12",
 }: HeaderProps) {
     const router = useRouter();
-    const pathname = usePathname();
+    const routePath = usePathname();
+    const preview = routePath === "/homepage-preview";
+    const pathname = preview ? "/" : routePath;
     const searchId = useId();
     const reduceMotion = useReducedMotion();
     const drawerRef = useRef<HTMLDivElement>(null);
@@ -71,6 +73,7 @@ export default function Header({
     const [ready, setReady] = useState(false);
 
     useEffect(() => {
+        if (preview) return;
         setReady(true);
         let active = true;
         const sync = () => {
@@ -96,7 +99,7 @@ export default function Header({
             window.removeEventListener("authChanged", sync);
             window.removeEventListener("storage", sync);
         };
-    }, []);
+    }, [preview]);
 
     useEffect(() => {
         setMenuOpen(false);
@@ -183,7 +186,7 @@ export default function Header({
                     </div>
                     <div className="boutique-nav-row">
                         <nav className="boutique-nav" aria-label="Main navigation">{links.map(link=>link.href==="/collections"?<div key={link.href} onMouseEnter={loadCollectionNavigation} onFocus={loadCollectionNavigation} className="group relative flex items-center">{navLink(link.label,link.href)}{collectionLinks.length>0&&<div className="invisible absolute left-0 top-full z-50 min-w-[250px] rounded-xl border bg-white p-2 opacity-0 shadow-lg group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">{collectionLinks.map(c=><Link key={c.slug} className="block rounded-lg px-3 py-2 text-sm hover:bg-[#eef9fa]" href={`/collections/${encodeURIComponent(c.slug)}`}>{c.name}</Link>)}</div>}</div>:navLink(link.label,link.href))}</nav>
-                        <div className="boutique-delivery"><MapPin size={17}/><span>Deliver to</span><DeliveryPincodeInput/></div>
+                        <div className="boutique-delivery"><MapPin size={17}/><span>Deliver to</span>{preview?<span className="text-sm">Enter PIN</span>:<DeliveryPincodeInput/>}</div>
                     </div>
                 </div>
             </header>
